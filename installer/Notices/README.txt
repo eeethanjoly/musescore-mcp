@@ -1,0 +1,3 @@
+Node.js and npm libraries remain under their respective licenses. See Node-LICENSE.txt in the installed Notices directory and the included library packages. Audio decoder source references follow.
+mpg123-decoder 1.0.3 — https://codeload.github.com/eshaz/wasm-audio-decoders/zip/8f2428c1cd96b54dab74836c8471ff75fe35cbee
+mpg123 — https://codeload.github.com/madebr/mpg123/zip/08247b317163175e62035893af3ff9e71a5dfefd

@@ -1,0 +1,8 @@
+node_modules/
+build/
+reglages.json
+*.bak
+*.log
+.env*
+release/
+*.tmp

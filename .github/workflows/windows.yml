@@ -1,0 +1,55 @@
+name: Windows
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  standalone:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '24.20.0'
+      - name: Build and test the public package
+        shell: pwsh
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          if ($LASTEXITCODE) { exit 1 }
+          npm run build
+          if ($LASTEXITCODE) { exit 1 }
+          npm test
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          $env:NODE_LICENSE = Join-Path $env:RUNNER_TEMP 'LICENSE-Node.txt'
+          Invoke-WebRequest 'https://raw.githubusercontent.com/nodejs/node/v24.20.0/LICENSE' -OutFile $env:NODE_LICENSE
+          python scripts/build-installer.py
+      - name: Install MuseScore Studio 4 on the disposable VM
+        shell: pwsh
+        run: |
+          $msi = Join-Path $env:RUNNER_TEMP 'MuseScore.msi'
+          Invoke-WebRequest 'https://github.com/musescore/MuseScore/releases/download/v4.7.8/MuseScore-Studio-4.7.8.261202124-x86_64.msi' -OutFile $msi
+          if ((Get-FileHash -LiteralPath $msi -Algorithm SHA256).Hash -ne '1c0e0b3d25c5ca67aaffef0e6930a04c52e1e2c75c94170902bcff8b33c12dad') { throw 'MSI checksum mismatch' }
+          $proc = Start-Process msiexec.exe -ArgumentList @('/i', ('"' + $msi + '"'), '/qn', '/norestart') -WindowStyle Hidden -Wait -PassThru
+          if ($proc.ExitCode -notin 0,3010) { throw "MuseScore MSI exit $($proc.ExitCode)" }
+      - name: Exercise the installer and remove the test copy
+        shell: pwsh
+        run: |
+          $score = Get-ChildItem -LiteralPath "$env:ProgramFiles\MuseScore 4" -Filter MuseScore4.exe -File -Recurse | Select-Object -First 1
+          if (!$score) { throw 'MuseScore4.exe not found' }
+          python scripts/smoke.py $score.FullName
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          path: release/Installer.exe
+          name: windows-x64
+          retention-days: 1
+          compression-level: 6
+          if-no-files-found: error

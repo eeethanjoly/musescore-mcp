@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'">
+<title>Connecteur MuseScore • Guide de prise en main</title>
+<style>
+@page{size:A4;margin:0}*{box-sizing:border-box}html{background:#e8edeb;color:#172e37;font:15px/1.44 'Segoe UI',Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0}section{display:flex;flex-direction:column;margin:26px auto;background:#fff;max-width:210mm;min-height:297mm;padding:14mm 16mm 12mm;box-shadow:0 6px 30px #24453c18}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#0b645c;font-size:12px;font-weight:650;letter-spacing:1.1px;text-transform:uppercase}header{border-bottom:1px solid #a9c5bb;padding-bottom:11px}footer{margin-top:auto;border-top:1px solid #a9c5bb;padding-top:12px;font-size:11px;letter-spacing:.5px}
+h1,h2{font-family:Georgia,serif;font-weight:normal;line-height:1.08;letter-spacing:-.7px}h1{font-size:41px;margin:21px 0 11px}h2{font-size:25px;margin:18px 0 6px;color:#114d4b}h3{margin:0 0 4px;font-size:16px}p{margin:4px 0 8px}main{padding-bottom:14px}.lead{font-size:17px;color:#405d65;margin-bottom:16px}
+strong{font-weight:650}a{color:#00675e;text-underline-offset:2px}code{font:13px/1.45 Consolas,monospace;overflow-wrap:anywhere}small{font-size:13px}ul{margin:6px 0;padding-left:20px}li{margin:4px 0}
+.note,.tip{padding:12px 16px;margin:13px 0;background:#e8f4ee;border-radius:6px}.tip{background:#fff2d6;color:#553b19}
+.steps{list-style:none;padding:0;counter-reset:step}.steps li{position:relative;padding-left:42px;margin:13px 0;counter-increment:step}.steps li:before{content:counter(step);position:absolute;left:0;top:1px;width:28px;height:28px;display:grid;place-items:center;background:#12675e;color:white;font:16px Georgia;border-radius:50%}
+blockquote{margin:6px 0 13px;border-left:3px solid #30877b;background:#f1f6f5;padding:10px 14px;color:#173942;user-select:all;break-inside:avoid}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0 8px}th,td{text-align:left;vertical-align:top;padding:7px 8px;border-bottom:1px solid #d5e0dc}th{color:#0a615b;width:27%}
+.banner{position:relative;background:#103e45;color:white;padding:19px 22px 22px;border-radius:8px;margin:18px 0 12px}.banner h1{margin:0 0 7px}.banner p{margin:0;color:#d9efdf;max-width:73%}svg{position:absolute;right:17px;bottom:15px;width:24%;height:auto}
+@media print{html{background:white}html{font-size:14px;line-height:1.35}section{margin:0;box-shadow:none;break-after:page;min-height:296mm;padding:13mm 16mm 11mm}h1{font-size:36px;margin:17px 0 8px}h2{font-size:23px;margin:14px 0 5px}blockquote{padding:9px 13px;margin:5px 0 10px}.note,.tip{margin:11px 0;padding:10px 15px}.steps li{margin:11px 0}main{padding-bottom:10px}section:last-child{break-after:auto}}
+@media screen and (max-width:700px){section{margin:0 0 14px;padding:24px 18px;min-height:0}h1{font-size:32px}.banner p{max-width:none}svg{display:none}header,footer{font-size:10px;flex-wrap:wrap}th,td{font-size:13px;padding:7px 4px}}
+</style></head>
+<body>
+<section><header><span>Atelier de partition</span><span>Windows x64 &nbsp; / &nbsp; Édition 1.2.0</span></header>
+<main><div class="banner"><h1>Connecteur MuseScore</h1><p>Installez le connecteur, puis demandez à Codex ou à Claude Code de travailler sur une copie de votre partition.</p>
+<svg viewBox="0 0 165 80" aria-hidden="true"><path stroke="#78b8b2" fill="none" d="M2 26h161M2 35h161M2 44h161M2 53h161M2 62h161"/><g fill="#ffda91" transform="rotate(-18 45 45)"><ellipse cx="22" cy="51" rx="8" ry="5"/><ellipse cx="62" cy="55" rx="8" ry="5"/><ellipse cx="102" cy="59" rx="8" ry="5"/></g><path fill="none" stroke="#ffda91" stroke-width="2.3" d="M32 56V23L71 14V47M110 37V5"/><path d="M31 22L72 13V20L31 29" fill="#ffda91"/></svg></div>
+<h2>Avant de commencer</h2>
+<p>Utilisez un PC Windows 10 récent ou 11, en 64 bits x64. Installez <a href="https://musescore.org/fr/download">MuseScore Studio 4</a> et ouvrez-le une première fois. Cette édition a été testée avec la version 4.7.5.</p>
+<p>Préparez <strong>Codex ou Claude Code</strong> en mode local, avec votre propre compte. Fermez les assistants avant l’installation. Le moteur Node.js est fourni. Vous n’avez aucune commande à taper dans un terminal ni aucune clé à donner au connecteur.</p>
+<h2>Installer en quatre étapes</h2>
+<ol class="steps">
+<li><strong>Téléchargez l’installateur.</strong> Depuis <a href="https://github.com/eeethanjoly/musescore-mcp/releases/tag/v1.2.0">la page de la version 1.2.0</a>, choisissez <strong>Installer.exe</strong>. Conservez cet exécutable pour contrôler ou retirer le programme.</li>
+<li><strong>Double-cliquez sur Installer.exe.</strong> Au clavier, tapez <strong>1</strong> pour les deux assistants, <strong>2</strong> pour Codex seul ou <strong>3</strong> pour Claude Code seul. Validez avec Entrée.</li>
+<li><strong>Vérifiez les chemins.</strong> Si le programme le demande, collez le chemin de <code>MuseScore4.exe</code>. Exemple habituel<br><code>C:\Program Files\MuseScore 4\bin\MuseScore4.exe</code><br>Confirmez avec la lettre <strong>O</strong> puis Entrée. Toute autre réponse annule avant installation.</li>
+<li><strong>Attendez « Installation terminée ».</strong> Le test doit annoncer 17 outils et 96 notes importées, lues et réexportées. Cela peut prendre plusieurs minutes. Relancez les assistants choisis.</li>
+</ol>
+<div class="note"><strong>Premier contrôle dans une nouvelle conversation</strong><br>« Lance le diagnostic du connecteur MuseScore. Donne-moi la version de MuseScore, le dossier d’entrée autorisé et le dossier des copies. »</div>
+<p><small>Le programme de cette version n’est pas signé. Si Windows le bloque, vérifiez sa provenance avec la personne qui vous l’a fourni. Ne désactivez pas les protections du poste.</small></p>
+</main><footer><span>Installation &nbsp; / &nbsp; Codex et Claude Code</span><span>01 &nbsp; / &nbsp; 03</span></footer></section>
+<section><header><span>Connecteur MuseScore</span><span>Première partition</span></header><main>
+<h1>Essayer sans risque pour l’original</h1>
+<p class="lead">Copiez les demandes ci-dessous une par une dans la même conversation. Chaque assistant dispose des mêmes outils.</p>
+<h2>1. Retrouver l’exercice fourni</h2>
+<blockquote>Utilise uniquement le connecteur MuseScore. Liste les copies récentes et retrouve l’exercice synthétique de 96 notes. Si plusieurs copies correspondent, laisse-moi choisir. Garde son identifiant et sa version pour la suite.</blockquote>
+<p>Le morceau de piano contient 16 mesures et deux portées. Si vous avez déjà travaillé sur cette copie, repartez du fichier <code>Exercice-….mscz</code> dans <code>Entrees</code>.</p>
+<h2>2. Lire et modifier une seule note</h2>
+<blockquote>Affiche la première page et lis la première note de la portée du haut à la mesure 2. Donne sa durée et sa hauteur.</blockquote>
+<p>Vous devez trouver un <strong>sol5</strong>, une noire sur le premier temps.</p>
+<blockquote>Simule le remplacement de ce seul sol5 par un la5. Indique la mesure et la portée touchées. Attends mon accord avant d’enregistrer.</blockquote>
+<p>Si l’aperçu vous convient, répondez « Enregistre ce changement sur la copie, compare les deux versions et vérifie que les 95 autres notes sont inchangées. »</p>
+<h2>3. Écouter, exporter ou annuler</h2>
+<blockquote>Prépare la fiche de relecture avant et après avec le son. Exporte la nouvelle version en PDF et en MSCZ. Indique les fichiers créés et signale tout échec.</blockquote>
+<blockquote>Annule la dernière modification. Relis la mesure 2 pour vérifier que le sol5 est revenu.</blockquote>
+<p>Une annulation crée une version. Notez l’identifiant si vous voulez reprendre le travail dans un autre chat ou avec l’autre assistant.</p>
+<div class="note"><strong>Pour votre propre morceau</strong><br>Dans la barre d’adresse de l’Explorateur, collez <code>%USERPROFILE%\MuseScore MCP\Entrees</code>. Déposez-y un double de votre fichier. Copiez son chemin complet puis demandez « Importe ce fichier sur une nouvelle copie avec MuseScore et montre-moi la première page », en ajoutant ce chemin.</div>
+</main><footer><span>Exercice &nbsp; / &nbsp; 96 notes</span><span>02 &nbsp; / &nbsp; 03</span></footer></section>
+<section><header><span>Connecteur MuseScore</span><span>Référence et dépannage</span></header><main>
+<h1>Retrouver ses fichiers</h1>
+<p>Le dossier <code>%USERPROFILE%\MuseScore MCP</code> appartient à votre compte Windows. Les deux assistants utilisent les mêmes copies. Pour éviter un conflit, terminez une modification avant de passer à l’autre assistant.</p>
+<table><tr><th>Entrees</th><td>Seul dossier d’import configuré. Formats MSCZ, MSCX, MusicXML, XML, MXL, MID ou MIDI. L’import de PDF nécessite Audiveris, non configuré ici.</td></tr>
+<tr><th>Copies</th><td>Versions de travail et exports. Demandez à l’assistant les chemins exacts. Sauvegardez ce dossier avant de changer de PC.</td></tr>
+<tr><th>Exports</th><td>PDF, PNG, MSCZ, MusicXML, MIDI, MP3 et WAV selon le morceau et les composants disponibles. Privilégiez MSCZ pour reprendre l’édition.</td></tr></table>
+<h2>Autres demandes utiles</h2>
+<ul><li>« Vérifie les collisions et propose une mise en page de quatre mesures par ligne. Montre-moi le résultat avant de l’appliquer. »</li><li>« Crée une sauvegarde de cette copie et de ses styles. Donne-moi son emplacement. »</li><li>« Exporte les parties séparées et détaille les éventuelles réserves. »</li></ul>
+<p>La commande de transposition s’applique au morceau entier. Pour quelques notes, indiquez les mesures, portées, voix et temps. Relisez chaque rendu et écoutez-le avant diffusion.</p>
+<h2>Si quelque chose bloque</h2>
+<p><strong>Connecteur absent.</strong> Fermez et relancez le client local. Dans Claude Code, choisissez un dossier de confiance puis consultez <code>/mcp</code>. Dans Codex, vérifiez les serveurs MCP des paramètres. Relancez <strong>Installer.exe</strong>, option <strong>4</strong>, pour le diagnostic.</p>
+<p><strong>Entrée déjà présente.</strong> L’installateur refuse de remplacer une autre configuration MuseScore. Pour migrer depuis 1.1.1, sauvegardez vos copies puis utilisez l’option 5 de l’ancien lanceur. Vous pouvez choisir d’installer uniquement l’autre client.</p>
+<p><strong>Test en échec.</strong> Vérifiez que MuseScore Studio 4 démarre seul, que le téléchargement est complet et que les dossiers locaux sont accessibles en écriture. Si le son manque, vérifiez la banque MS Basic dans MuseScore.</p>
+<p><strong>Désinstaller.</strong> Fermez les clients. Relancez <strong>Installer.exe</strong>, option <strong>5</strong>, puis confirmez. Les partitions et sauvegardes restent en place. Le programme réside dans <code>%LOCALAPPDATA%\MuseScoreMCP\1.2.0</code>.</p>
+<div class="tip"><strong>Confidentialité</strong><br>Le connecteur travaille localement. Les assistants peuvent transmettre des chemins, images et extraits au modèle distant. Partagez le lien de téléchargement. Gardez vos dossiers, réglages et sauvegardes de profil <code>.bak</code> privés.</div>
+<small>Documentation des clients &nbsp; <a href="https://developers.openai.com/codex/mcp/">Codex</a> &nbsp; · &nbsp; <a href="https://code.claude.com/docs/en/mcp">Claude Code</a></small>
+</main><footer><span>Windows x64 &nbsp; / &nbsp; Édition 1.2.0</span><span>03 &nbsp; / &nbsp; 03</span></footer></section>
+</body></html>

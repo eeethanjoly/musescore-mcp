@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="276" viewBox="0 0 1160 276" role="img" aria-labelledby="title desc">
+<title id="title">MuseScore MCP</title><desc id="desc">Measure two of the demo score. One change from G5 to A5.</desc>
+<rect width="1160" height="276" rx="20" fill="#0c333a"/>
+<g font-family="Segoe UI,Arial,sans-serif">
+<text x="54" y="58" fill="#8adacf" font-size="15" font-weight="600" letter-spacing="3">CODEX   /   CLAUDE CODE</text>
+<text x="50" y="143" font-family="Georgia,serif" font-size="66" fill="#fffdf5">MuseScore <tspan fill="#ffda88">MCP</tspan></text>
+<text x="54" y="208" fill="#d0e7e5" font-size="22">Une copie. Une note. Un avant et un après.</text>
+<path d="M624 38V237" stroke="#477073"/>
+<g transform="translate(675,0)"><text x="0" y="62" fill="#bddedc" font-size="14" letter-spacing="2">AVANT</text>
+<path d="M0 110H189M0 128H189M0 146H189M0 164H189M0 182H189M0 110V182M189 110V182" stroke="#7ea7a7" stroke-width="1.5"/>
+<g fill="#ffda88" transform="translate(26 101)"><ellipse rx="11.5" ry="8" transform="rotate(-20)"/><rect x="-11" y="1" width="2.6" height="55"/></g><g fill="#f6fff8" transform="translate(71 128)"><ellipse rx="11.5" ry="8" transform="rotate(-20)"/><rect x="-11" y="1" width="2.6" height="55"/></g><g fill="#f6fff8" transform="translate(116 137)"><ellipse rx="11.5" ry="8" transform="rotate(-20)"/><rect x="-11" y="1" width="2.6" height="55"/></g><g fill="#f6fff8" transform="translate(161 119)"><ellipse rx="11.5" ry="8" transform="rotate(-20)"/><rect x="-11" y="1" width="2.6" height="55"/></g>
+<text x="0" y="232" fill="#ffda88" font-size="18" font-weight="600">SOL5  /  G5</text></g><g transform="translate(913,0)"><text x="0" y="62" fill="#bddedc" font-size="14" letter-spacing="2">APRÈS</text>
+<path d="M0 110H189M0 128H189M0 146H189M0 164H189M0 182H189M0 110V182M189 110V182" stroke="#7ea7a7" stroke-width="1.5"/>
+<g fill="#86e4c8" transform="translate(26 92)"><rect x="-17" y="-1" width="34" height="2"/><ellipse rx="11.5" ry="8" transform="rotate(-20)"/><rect x="-11" y="1" width="2.6" height="55"/></g><g fill="#f6fff8" transform="translate(71 128)"><ellipse rx="11.5" ry="8" transform="rotate(-20)"/><rect x="-11" y="1" width="2.6" height="55"/></g><g fill="#f6fff8" transform="translate(116 137)"><ellipse rx="11.5" ry="8" transform="rotate(-20)"/><rect x="-11" y="1" width="2.6" height="55"/></g><g fill="#f6fff8" transform="translate(161 119)"><ellipse rx="11.5" ry="8" transform="rotate(-20)"/><rect x="-11" y="1" width="2.6" height="55"/></g>
+<text x="0" y="232" fill="#86e4c8" font-size="18" font-weight="600">LA5  /  A5</text></g>
+</g></svg>
