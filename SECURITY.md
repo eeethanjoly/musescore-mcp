@@ -8,7 +8,7 @@ Do not post credentials, private scores, full profiles or sensitive logs publicl
 
 ## Code signing policy
 
-**Release 1.2.0 is unsigned.** No approval from a signing provider has been received. The intended provider attribution, applicable only to future releases actually accepted and signed under the programme, is “Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/)”.
+**Release 1.2.0 is unsigned.** No third-party endorsement or verified publisher identity is claimed.
 
 - Committer, reviewer and release approver — [@eeethanjoly](https://github.com/eeethanjoly), repository owner.
 - Changes from contributors must be reviewed before a release. The maintainer verifies the Windows workflow and the exact binary before approving a release.

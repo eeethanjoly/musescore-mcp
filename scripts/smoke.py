@@ -13,7 +13,9 @@ exe = Path(sys.argv[1]).resolve(strict=True)
 if not __debug__ or exe.name.lower() != "musescore4.exe":
     raise ValueError("Provide the full path to MuseScore4.exe")
 with tempfile.TemporaryDirectory(prefix="MCP Étude ") as temp:
-    root = Path(temp)
+    # Expand Windows short names without changing the server link policy.
+    root = Path(temp).resolve(strict=True)
+    temp = str(root)
     for folder in ("Local","Roaming","Temp",".codex",".claude"):
         (root/folder).mkdir()
     env = {k:v for k,v in os.environ.items() if not k.upper().startswith(
