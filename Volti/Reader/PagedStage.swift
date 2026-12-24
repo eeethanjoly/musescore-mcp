@@ -114,7 +114,7 @@ final class PagedStage: UIViewController, Stage, UIGestureRecognizerDelegate, UI
         let moved = old.map { $0.position != new.position || $0.flow != new.flow } ?? true
         guard let current, moved, direction != 0 else {
             finishTurns()
-            show(content, in: current ?? insertSpread())
+            show(content, in: self.current ?? insertSpread())
             settle()
             return
         }
@@ -144,6 +144,9 @@ final class PagedStage: UIViewController, Stage, UIGestureRecognizerDelegate, UI
     }
 
     private func animateTurn(from old: SpreadView, to content: SpreadContent, direction: Int, old before: StageState?, new: StageState) {
+        // La page suivante déjà découverte par le doigt sert telle quelle : pas de clignotement au lâcher.
+        let held = drag.flatMap { $0.direction == direction && $0.view === old ? $0.other : nil }
+        if held != nil { drag = nil }
         finishTurns()
         old.flush()
         isZoomed = false
@@ -170,14 +173,8 @@ final class PagedStage: UIViewController, Stage, UIGestureRecognizerDelegate, UI
         release = nil
         let forward = direction > 0
         let incoming: SpreadView
-        if let drag, drag.direction == direction, drag.view === old {
-            incoming = drag.other
-            show(content, in: incoming)
-        } else {
-            incoming = forward ? insertSpread(below: old) : insertSpread()
-            show(content, in: incoming)
-        }
-        drag = nil
+        incoming = held ?? (forward ? insertSpread(below: old) : insertSpread())
+        show(content, in: incoming)
         current = incoming
         leaving = [old]
         let moving = forward ? old : incoming
