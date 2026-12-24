@@ -21,46 +21,17 @@ jobs:
       - run: npm ci && npm test
         working-directory: Serveur
 
-  # Mac Intel : les Mac à puce Apple ont une file d'attente bien plus longue.
-  essais:
-    name: Essais sur iPad simulé
+  # GitHub abandonne une demande de Mac après 15 minutes d'attente. Chaque tâche suivante ne part
+  # que si les précédentes n'ont pas eu de machine.
+  mac1:
+    name: Mac, demande 1
     runs-on: macos-26-intel
-    timeout-minutes: 110
+    timeout-minutes: 150
     permissions: { contents: write }
-    steps:
-      # Le téléchargement s'est déjà figé sur ces machines : il abandonne après 30 s sans débit, et recommence.
-      - name: Télécharger le code
-        timeout-minutes: 6
-        env: { GIT_HTTP_LOW_SPEED_LIMIT: "1000", GIT_HTTP_LOW_SPEED_TIME: "30", GIT_TERMINAL_PROMPT: "0" }
-        run: |
-          git init -q -b volti . && git remote add origin "https://github.com/$GITHUB_REPOSITORY"
-          for essai in 1 2 3 4 5; do
-            git fetch -q --depth 20 origin volti:refs/remotes/origin/volti && git reset -q --hard origin/volti && exit 0
-            echo "essai $essai raté"; sleep 5
-          done
-          exit 1
-      - name: Choisir Xcode
-        run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)"
-          xcodebuild -version
-      - name: Essais
-        run: bash .github/mac/tour.sh "$RUNNER_TEMP/sortie" construire unites parcours
-      - name: Publier captures dans la branche volti
-        if: always()
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          mkdir -p resultats/captures && cp "$RUNNER_TEMP"/sortie/{bilan,unites,parcours}.txt resultats/ 2>/dev/null; cp "$RUNNER_TEMP"/sortie/captures/*.jpg resultats/captures/ 2>/dev/null || true
-          git add -f resultats && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Résultats : captures [skip ci]" || exit 0
-          git config credential.helper '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
-          for _ in 1 2 3 4 5; do git push -q origin HEAD:volti && exit 0; git pull -q --rebase origin volti; sleep 3; done
-          exit 1
-
-  ipa:
-    name: Fichier à installer
-    runs-on: macos-26-intel
-    timeout-minutes: 60
-    permissions: { contents: write }
-    steps:
+    outputs: { obtenue: "${{ steps.machine.outputs.obtenue }}" }
+    steps: &travail
+      - id: machine
+        run: echo "obtenue=1" >> "$GITHUB_OUTPUT"
       # Le téléchargement s'est déjà figé sur ces machines : il abandonne après 30 s sans débit, et recommence.
       - name: Télécharger le code
         timeout-minutes: 6
@@ -77,13 +48,93 @@ jobs:
           sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)"
           xcodebuild -version
       - name: Construire
-        run: bash .github/mac/tour.sh "$RUNNER_TEMP/sortie" ipa
+        id: ipa
+        continue-on-error: true
+        run: bash .github/mac/tour.sh "$RUNNER_TEMP/ipa" ipa
       - name: Publier Volti.ipa dans la branche volti
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          mkdir -p resultats && cp "$RUNNER_TEMP/sortie/Volti.ipa" resultats/ || exit 0
+          mkdir -p resultats && cp "$RUNNER_TEMP/ipa/Volti.ipa" resultats/ || exit 0
           git add -f resultats && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Résultats : Volti.ipa [skip ci]" || exit 0
           git config credential.helper '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
           for _ in 1 2 3 4 5; do git push -q origin HEAD:volti && exit 0; git pull -q --rebase origin volti; sleep 3; done
           exit 1
+      - name: Essais
+        run: bash .github/mac/tour.sh "$RUNNER_TEMP/sortie" construire unites parcours
+      - name: Publier captures dans la branche volti
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p resultats/captures && cp "$RUNNER_TEMP"/sortie/{bilan,unites,parcours}.txt resultats/ 2>/dev/null; cp "$RUNNER_TEMP"/sortie/captures/*.jpg resultats/captures/ 2>/dev/null || true
+          git add -f resultats && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Résultats : captures [skip ci]" || exit 0
+          git config credential.helper '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
+          for _ in 1 2 3 4 5; do git push -q origin HEAD:volti && exit 0; git pull -q --rebase origin volti; sleep 3; done
+          exit 1
+
+      - name: Verdict
+        if: always() && steps.ipa.outcome == 'failure'
+        run: echo "Le fichier à installer n'a pas pu être construit." && exit 1
+  mac2:
+    name: Mac, demande 2
+    runs-on: macos-26
+    timeout-minutes: 150
+    needs: [mac1]
+    if: always() && needs.mac1.outputs.obtenue != '1'
+    permissions: { contents: write }
+    outputs: { obtenue: "${{ steps.machine.outputs.obtenue }}" }
+    steps: *travail
+  mac3:
+    name: Mac, demande 3
+    runs-on: macos-26-intel
+    timeout-minutes: 150
+    needs: [mac1, mac2]
+    if: always() && needs.mac1.outputs.obtenue != '1' && needs.mac2.outputs.obtenue != '1'
+    permissions: { contents: write }
+    outputs: { obtenue: "${{ steps.machine.outputs.obtenue }}" }
+    steps: *travail
+  mac4:
+    name: Mac, demande 4
+    runs-on: macos-26
+    timeout-minutes: 150
+    needs: [mac1, mac2, mac3]
+    if: always() && needs.mac1.outputs.obtenue != '1' && needs.mac2.outputs.obtenue != '1' && needs.mac3.outputs.obtenue != '1'
+    permissions: { contents: write }
+    outputs: { obtenue: "${{ steps.machine.outputs.obtenue }}" }
+    steps: *travail
+  mac5:
+    name: Mac, demande 5
+    runs-on: macos-26-intel
+    timeout-minutes: 150
+    needs: [mac1, mac2, mac3, mac4]
+    if: always() && needs.mac1.outputs.obtenue != '1' && needs.mac2.outputs.obtenue != '1' && needs.mac3.outputs.obtenue != '1' && needs.mac4.outputs.obtenue != '1'
+    permissions: { contents: write }
+    outputs: { obtenue: "${{ steps.machine.outputs.obtenue }}" }
+    steps: *travail
+  mac6:
+    name: Mac, demande 6
+    runs-on: macos-26
+    timeout-minutes: 150
+    needs: [mac1, mac2, mac3, mac4, mac5]
+    if: always() && needs.mac1.outputs.obtenue != '1' && needs.mac2.outputs.obtenue != '1' && needs.mac3.outputs.obtenue != '1' && needs.mac4.outputs.obtenue != '1' && needs.mac5.outputs.obtenue != '1'
+    permissions: { contents: write }
+    outputs: { obtenue: "${{ steps.machine.outputs.obtenue }}" }
+    steps: *travail
+  mac7:
+    name: Mac, demande 7
+    runs-on: macos-26-intel
+    timeout-minutes: 150
+    needs: [mac1, mac2, mac3, mac4, mac5, mac6]
+    if: always() && needs.mac1.outputs.obtenue != '1' && needs.mac2.outputs.obtenue != '1' && needs.mac3.outputs.obtenue != '1' && needs.mac4.outputs.obtenue != '1' && needs.mac5.outputs.obtenue != '1' && needs.mac6.outputs.obtenue != '1'
+    permissions: { contents: write }
+    outputs: { obtenue: "${{ steps.machine.outputs.obtenue }}" }
+    steps: *travail
+  mac8:
+    name: Mac, demande 8
+    runs-on: macos-26
+    timeout-minutes: 150
+    needs: [mac1, mac2, mac3, mac4, mac5, mac6, mac7]
+    if: always() && needs.mac1.outputs.obtenue != '1' && needs.mac2.outputs.obtenue != '1' && needs.mac3.outputs.obtenue != '1' && needs.mac4.outputs.obtenue != '1' && needs.mac5.outputs.obtenue != '1' && needs.mac6.outputs.obtenue != '1' && needs.mac7.outputs.obtenue != '1'
+    permissions: { contents: write }
+    outputs: { obtenue: "${{ steps.machine.outputs.obtenue }}" }
+    steps: *travail
