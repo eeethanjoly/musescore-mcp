@@ -14,14 +14,23 @@ permissions:
 
 jobs:
   types:
-    name: Types
-    runs-on: macos-26
+    name: Types (${{ matrix.mac }})
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26, macos-15]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
+      - name: Choisir Xcode
+        run: |
+          ls -d /Applications/Xcode_26*.app /Applications/Xcode_27*.app 2>/dev/null || true
+          latest=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          [ -n "$latest" ] && sudo xcode-select -s "$latest"
+          xcodebuild -version
       - name: Vérifier les types
         run: |
-          xcodebuild -version
           find Volti -name '*.swift' > fichiers.txt
           set +e
           xcrun --sdk iphonesimulator swiftc -typecheck -swift-version 5 -D DEBUG -module-name Volti \
@@ -32,7 +41,7 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: types
+          name: types-${{ matrix.mac }}
           path: |
             types.log
             resume.txt

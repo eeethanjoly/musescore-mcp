@@ -1,0 +1,220 @@
+import XCTest
+
+/// Le parcours d'un musicien, au doigt et à la pédale, sur un iPad simulé. Chaque étape laisse une capture.
+final class JourneyTests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = true
+        XCUIDevice.shared.orientation = .portrait
+        app = XCUIApplication()
+    }
+
+    private func launch(_ arguments: String...) {
+        app.launchArguments = ["-essai", "-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR"] + arguments
+        app.launch()
+    }
+
+    private func shot(_ name: String) {
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    private func settle(_ seconds: Double = 0.8) { RunLoop.current.run(until: Date().addingTimeInterval(seconds)) }
+
+    private var counter: XCUIElement { app.buttons["compteur"] }
+
+    private func openPrelude() {
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Prélude'")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 20), "la partition d'exemple est dans la bibliothèque")
+        card.tap()
+        XCTAssertTrue(counter.waitForExistence(timeout: 10))
+        settle(1.2)
+    }
+
+    private func tapPage(_ x: CGFloat, _ y: CGFloat = 0.55) { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap() }
+
+    func test01EmptyLibrary() {
+        launch()
+        XCTAssertTrue(app.staticTexts["Ton pupitre est vide"].waitForExistence(timeout: 15))
+        shot("01-bibliotheque-vide")
+        app.buttons["exemples"].tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Prélude'")).firstMatch.waitForExistence(timeout: 20))
+        settle(1.5)
+        shot("02-bibliotheque")
+    }
+
+    func test02ReadAndTurn() {
+        launch("-exemples")
+        openPrelude()
+        shot("03-lecteur")
+        XCTAssertEqual(counter.label, "1 / 3")
+        tapPage(0.92); settle()
+        XCTAssertEqual(counter.label, "2 / 3", "toucher à droite avance")
+        tapPage(0.08); settle()
+        XCTAssertEqual(counter.label, "1 / 3", "toucher à gauche recule")
+        app.swipeLeft(); settle()
+        XCTAssertEqual(counter.label, "2 / 3", "glisser avance")
+        app.swipeRight(); settle()
+        XCTAssertEqual(counter.label, "1 / 3")
+        // La pédale Bluetooth se présente comme un clavier.
+        app.typeKey(.rightArrow, modifierFlags: []); settle()
+        XCTAssertEqual(counter.label, "2 / 3", "la pédale avance")
+        app.typeKey(.pageDown, modifierFlags: []); settle()
+        XCTAssertEqual(counter.label, "3 / 3")
+        app.typeKey(.leftArrow, modifierFlags: []); settle()
+        XCTAssertEqual(counter.label, "2 / 3", "la pédale recule")
+        // Coups rapprochés : aucun ne doit être perdu.
+        app.typeKey(.leftArrow, modifierFlags: [])
+        app.typeKey(.rightArrow, modifierFlags: [])
+        app.typeKey(.rightArrow, modifierFlags: []); settle()
+        XCTAssertEqual(counter.label, "3 / 3", "trois coups rapides comptent tous les trois")
+        tapPage(0.5); settle()
+        XCTAssertFalse(counter.exists, "toucher au centre cache les commandes")
+        shot("04-lecteur-plein-ecran")
+        tapPage(0.5); settle()
+        XCTAssertTrue(counter.exists)
+        app.buttons["fermer"].tap()
+        XCTAssertTrue(app.buttons["ajouter"].waitForExistence(timeout: 5))
+    }
+
+    func test03Layouts() {
+        launch("-exemples")
+        openPrelude()
+        app.buttons["affichage"].tap()
+        XCTAssertTrue(app.buttons["mode-half"].waitForExistence(timeout: 5))
+        settle()
+        shot("05-affichage")
+        app.buttons["mode-half"].tap()
+        app.buttons["OK"].firstMatch.tap(); settle()
+        tapPage(0.92); settle()
+        shot("06-demi-page")
+        XCTAssertEqual(counter.label, "1 / 3", "la demi-page garde la page en cours en bas")
+        tapPage(0.92); settle()
+        XCTAssertEqual(counter.label, "2 / 3")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        settle(2)
+        shot("07-deux-pages")
+        app.buttons["affichage"].tap()
+        XCTAssertTrue(app.buttons["mode-scroll"].waitForExistence(timeout: 5))
+        app.buttons["mode-scroll"].tap()
+        app.segmentedControls.buttons["Nuit"].tap()
+        app.buttons["OK"].firstMatch.tap(); settle(1.5)
+        shot("08-defilement-nuit")
+        app.typeKey(.downArrow, modifierFlags: []); settle(1)
+        shot("09-defilement-suite")
+    }
+
+    func test04Annotate() {
+        launch("-exemples")
+        openPrelude()
+        app.buttons["annoter"].tap()
+        XCTAssertTrue(app.buttons["fin-annotation"].waitForExistence(timeout: 5))
+        settle(1.5)
+        shot("10-annotation-stylet")
+        // Le simulateur n'a pas de stylet : on dessine au doigt.
+        app.buttons["calques"].tap()
+        let finger = app.buttons["Dessiner au doigt"].firstMatch
+        XCTAssertTrue(finger.waitForExistence(timeout: 5))
+        shot("11-calques")
+        finger.tap(); settle()
+        let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.42)), b = app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.47))
+        a.press(forDuration: 0.05, thenDragTo: b); settle()
+        app.buttons["outil-symbols"].tap(); settle()
+        app.buttons["Nuances"].tap(); settle(0.4)
+        app.buttons["forte"].tap()
+        tapPage(0.62, 0.36); settle()
+        app.buttons["Repères"].tap(); settle(0.4)
+        app.buttons["Attention"].tap()
+        tapPage(0.72, 0.52); settle(); tapPage(0.72, 0.52); settle()
+        shot("12-symboles")
+        app.buttons["outil-text"].tap(); settle()
+        tapPage(0.35, 0.6)
+        let field = app.textFields["Ton texte"]
+        if field.waitForExistence(timeout: 5) {
+            field.tap(); field.typeText("Respirer ici")
+            app.alerts.buttons["OK"].tap()
+        } else { XCTFail("la saisie de texte ne s'ouvre pas") }
+        settle()
+        app.buttons["outil-links"].tap(); settle()
+        tapPage(0.8, 0.7)
+        let target = app.buttons["Page 3"]
+        XCTAssertTrue(target.waitForExistence(timeout: 5))
+        shot("13-renvoi")
+        target.tap(); settle(1)
+        app.buttons["fin-annotation"].tap(); settle(1.5)
+        shot("14-lecture-annotee")
+        // Le renvoi saute à la page 3, puis on revient.
+        app.buttons["Renvoi vers la page 3"].firstMatch.tap(); settle()
+        XCTAssertEqual(counter.label, "3 / 3")
+        app.buttons["Revenir au renvoi"].tap(); settle()
+        XCTAssertEqual(counter.label, "1 / 3")
+    }
+
+    func test05Tools() {
+        launch("-exemples")
+        openPrelude()
+        app.buttons["metronome"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["metronome-marche"].waitForExistence(timeout: 5))
+        app.buttons["metronome-marche"].tap(); settle(0.7)
+        shot("15-metronome")
+        app.buttons["metronome-marche"].tap()
+        app.buttons["OK"].firstMatch.tap(); settle()
+        app.buttons["outils"].tap()
+        app.buttons["Clavier et diapason"].tap(); settle(1)
+        shot("16-clavier")
+        app.buttons["OK"].firstMatch.tap(); settle()
+        app.buttons["outils"].tap()
+        app.buttons["Tourner sans les mains"].tap(); settle(1)
+        shot("17-sans-les-mains")
+        app.buttons["OK"].firstMatch.tap(); settle()
+        app.buttons["plus"].tap()
+        app.buttons["Pages, signets, ordre"].tap(); settle(1.2)
+        shot("18-pages")
+        app.segmentedControls.buttons["Organiser"].tap(); settle()
+        shot("19-organiser")
+        app.buttons["OK"].firstMatch.tap(); settle()
+        app.buttons["plus"].tap()
+        app.buttons["Fiche de la partition"].tap(); settle(1)
+        shot("20-fiche")
+    }
+
+    func test06Setlist() {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch("-exemples")
+        settle(3)
+        let list = app.staticTexts["Audition de décembre"].firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 20))
+        list.tap()
+        XCTAssertTrue(app.buttons["jouer"].waitForExistence(timeout: 5)); settle(1.2)
+        shot("21-setlist")
+        app.buttons["jouer"].tap()
+        XCTAssertTrue(counter.waitForExistence(timeout: 10)); settle(1.2)
+        shot("22-setlist-lecture")
+        app.typeKey(.rightArrow, modifierFlags: []); settle(1)
+        shot("23-setlist-pause")
+        XCTAssertTrue(app.staticTexts["Saluer, régler le tabouret"].exists, "la pause s'affiche entre deux morceaux")
+        app.typeKey(.rightArrow, modifierFlags: []); settle(1)
+        XCTAssertTrue(counter.exists, "la pédale repart sur le morceau suivant")
+    }
+
+    func test07SettingsAndTransfer() {
+        launch("-exemples")
+        let add = app.buttons["ajouter"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 20)); settle(2)
+        add.tap()
+        shot("24-menu-ajouter")
+        app.buttons["Depuis un ordinateur…"].tap(); settle(2.5)
+        shot("25-depuis-ordinateur")
+        app.buttons["Terminé"].tap(); settle()
+        XCUIDevice.shared.orientation = .landscapeLeft; settle(2)
+        let settings = app.buttons["Réglages"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.tap(); settle(1)
+        shot("26-reglages")
+        app.descendants(matching: .any)["reglage-synchro"].firstMatch.tap(); settle(1)
+        shot("27-synchronisation")
+    }
+}
