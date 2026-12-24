@@ -82,6 +82,14 @@ if want parcours; then
   only=(); for t in $(option tests); do only+=("-only-testing:VoltiUITests/$t"); done
   [ ${#only[@]} = 0 ] && only=(-only-testing:VoltiUITests)
   run_tests parcours "${only[@]}"
+  # Le simulateur ne démarre pas toujours ses services : on le relance une fois si aucun parcours n'est passé.
+  if ! grep -q '^✓' "$OUT/parcours.txt"; then
+    say "relance du simulateur"
+    xcrun simctl shutdown "$SIM"; xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" -b > /dev/null 2>&1; sleep 45
+    xcrun simctl status_bar "$SIM" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 2>/dev/null
+    mv "$WORK/parcours.xcresult" "$WORK/parcours-rate.xcresult"
+    RESULT=0; run_tests parcours "${only[@]}"
+  fi
   xcrun xcresulttool export attachments --path "$WORK/parcours.xcresult" --output-path "$WORK/pieces" > /dev/null 2>&1
   python3 .github/mac/captures.py "$WORK/pieces" "$OUT/captures"
   mkdir -p "$OUT/plantages"
