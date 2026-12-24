@@ -15,7 +15,7 @@ struct ReaderScreen: View {
         }
         .statusBarHidden(!model.isChromeVisible || model.isLocked)
         .persistentSystemOverlays(model.isChromeVisible ? .automatic : .hidden)
-        .background(BeatFrame(metronome: app.metronome, isOn: app.preferences.value.visualBeat))
+        .overlay { BeatFrame(metronome: app.metronome, isOn: app.preferences.value.visualBeat) }
         .sheet(item: $model.panel) { panel in
             NavigationStack {
                 ToolPanel(panel: panel, reader: model)

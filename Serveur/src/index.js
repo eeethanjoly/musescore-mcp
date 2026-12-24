@@ -9,6 +9,14 @@ const MAX_BODY = 1_800_000;
 const HASH = /^[0-9a-f]{64}$/;
 const RECORD = /^(score|setlist|ink)(\/[a-z0-9-]{1,64}){1,3}$/;
 
+// Chaque écriture vérifie elle-même que personne n'est passé avant : version attendue, ou fiche supprimée.
+const WRITE = `
+  INSERT INTO records (lib, id, seq, body)
+  SELECT ?1, ?2, (SELECT COALESCE(MAX(seq), 0) + 1 FROM records WHERE lib = ?1), ?3
+  WHERE NOT EXISTS (SELECT 1 FROM records WHERE lib = ?1 AND id = ?2 AND seq <> ?4 AND body IS NOT NULL)
+  ON CONFLICT (lib, id) DO UPDATE SET seq = excluded.seq, body = excluded.body
+  RETURNING id, seq`;
+
 let ready;
 
 export default {
@@ -59,6 +67,8 @@ async function route(request, env, url) {
     if (method === "GET") return changesSince(env, lib.id, Number(searchParams.get("since") ?? 0));
     if (method === "POST") return acceptChanges(request, env, lib.id);
   }
+  const target = pathname.match(/^\/v1\/scores\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/);
+  if (method === "PUT" && target) return putScore(request, env, lib.id, target[1]);
   if (method === "GET" && pathname.startsWith("/v1/records/")) {
     const id = pathname.slice("/v1/records/".length);
     const row = await env.DB.prepare("SELECT id, seq, body FROM records WHERE lib = ?1 AND id = ?2").bind(lib.id, id).first();
@@ -149,13 +159,7 @@ async function acceptChanges(request, env, lib) {
     if (c.body != null && (typeof c.body !== "string" || c.body.length > MAX_BODY)) throw new Refusal(413, "Fiche trop grosse.");
   }
   if (!changes.length) return json({ accepted: [], conflicts: [] });
-  // Chaque écriture vérifie elle-même que personne n'est passé avant : version attendue, ou fiche supprimée.
-  const statement = env.DB.prepare(`
-    INSERT INTO records (lib, id, seq, body)
-    SELECT ?1, ?2, (SELECT COALESCE(MAX(seq), 0) + 1 FROM records WHERE lib = ?1), ?3
-    WHERE NOT EXISTS (SELECT 1 FROM records WHERE lib = ?1 AND id = ?2 AND seq <> ?4 AND body IS NOT NULL)
-    ON CONFLICT (lib, id) DO UPDATE SET seq = excluded.seq, body = excluded.body
-    RETURNING id, seq`);
+  const statement = env.DB.prepare(WRITE);
   const results = await env.DB.batch(changes.map((c) => statement.bind(lib, c.id, c.body ?? null, Number(c.base ?? 0))));
   const accepted = [], conflicts = [];
   results.forEach((r, i) => {
@@ -163,6 +167,31 @@ async function acceptChanges(request, env, lib) {
     else conflicts.push(changes[i].id);
   });
   return json({ accepted, conflicts });
+}
+
+/// Dépose une partition, ou remplace seulement son PDF si elle existe déjà :
+/// titre, annotations, signets et réglages faits sur l'iPad ne bougent pas.
+async function putScore(request, env, lib, id) {
+  const { title, composer, file } = await body(request);
+  if (!file || !HASH.test(file.hash) || !/^[a-z0-9]{1,8}$/.test(file.ext) || !(file.size > 0)) throw new Refusal(400, "Fichier invalide.");
+  if ((await missing(env, lib, [file.hash])).length) throw new Refusal(409, "Envoie d'abord le fichier.");
+  const key = `score/${id}`;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const row = await env.DB.prepare("SELECT seq, body FROM records WHERE lib = ?1 AND id = ?2").bind(lib, key).first();
+    let score, state;
+    if (row?.body) {
+      score = JSON.parse(row.body);
+      if (score.file?.hash === file.hash) return json({ state: "identique" });
+      score.file = file;
+      state = "remplacee";
+    } else {
+      score = { id, title: String(title ?? "Sans titre").slice(0, 300), composer: String(composer ?? "").slice(0, 200), addedAt: Date.now(), file };
+      state = "ajoutee";
+    }
+    const done = await env.DB.prepare(WRITE).bind(lib, key, JSON.stringify(score), row?.seq ?? 0).all();
+    if (done.results.length) return json({ state });
+  }
+  throw new Refusal(409, "Cette partition change en ce moment. Réessaie.");
 }
 
 async function missing(env, lib, hashes) {

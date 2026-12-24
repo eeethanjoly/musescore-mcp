@@ -135,6 +135,24 @@ test("les identifiants piégés sont refusés", async () => {
   }
 });
 
+test("remplacer le PDF d'une partition garde tout le reste", async () => {
+  const id = randomUUID();
+  const send = async (text) => {
+    const bytes = Buffer.from(text), hash = createHash("sha256").update(bytes).digest("hex");
+    await call("PUT", `/v1/files/${hash}/0?parts=1`, { key: owner, raw: bytes });
+    return { hash, ext: "pdf", size: bytes.length };
+  };
+  const one = await send("%PDF un"), two = await send("%PDF deux");
+  assert.equal((await call("PUT", `/v1/scores/${id}`, { key: owner, body: { title: "Valse", file: { hash: "f".repeat(64), ext: "pdf", size: 3 } } })).status, 409);
+  assert.equal((await call("PUT", `/v1/scores/${id}`, { key: owner, body: { title: "Valse", composer: "Moi", file: one } })).data.state, "ajoutee");
+  const row = (await call("GET", `/v1/records/score/${id}`, { key: owner })).data;
+  await call("POST", "/v1/changes", { key: owner, body: { changes: [{ id: row.id, base: row.seq, body: JSON.stringify({ ...JSON.parse(row.body), title: "Valse n° 1", rating: 5, bookmarks: [] }) }] } });
+  assert.equal((await call("PUT", `/v1/scores/${id}`, { key: owner, body: { title: "Valse", file: two } })).data.state, "remplacee");
+  assert.equal((await call("PUT", `/v1/scores/${id}`, { key: owner, body: { title: "Valse", file: two } })).data.state, "identique");
+  const end = JSON.parse((await call("GET", `/v1/records/score/${id}`, { key: owner })).data.body);
+  assert.deepEqual([end.title, end.rating, end.composer, end.file, end.bookmarks], ["Valse n° 1", 5, "Moi", two, []]);
+});
+
 test("la page de dépôt s'affiche", async () => {
   const r = await fetch(new URL("/", base));
   assert.equal(r.status, 200);

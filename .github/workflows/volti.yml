@@ -5,44 +5,78 @@ on:
     branches: [volti]
   workflow_dispatch:
 
-concurrency:
-  group: volti-${{ github.ref }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  types:
-    name: Types (${{ matrix.mac }})
+  serveur:
+    name: Serveur
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 22 }
+      - run: npm ci && npm test
+        working-directory: Serveur
+
+  # Un seul Mac travaille à la fois. Il garde le simulateur ouvert et reprend à chaque nouveau commit,
+  # puis s'arrête de lui-même après 20 minutes sans rien.
+  ipad:
+    name: iPad (${{ matrix.mac }})
     strategy:
       fail-fast: false
       matrix:
         mac: [macos-26, macos-15]
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 15
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v6
-      - name: Choisir Xcode
+        with: { ref: volti }
+      - name: Laisser la place si un autre Mac travaille déjà
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          ls -d /Applications/Xcode_26*.app /Applications/Xcode_27*.app 2>/dev/null || true
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs?branch=volti&status=in_progress&per_page=20" --jq '.workflow_runs[].id'); do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '.jobs[] | select(.status == "in_progress" and (.name | startswith("iPad"))) | "\(.started_at) \(.runner_name)"'
+          done | sort > "$RUNNER_TEMP/macs.txt"
+          cat "$RUNNER_TEMP/macs.txt"
+          premier=$(head -1 "$RUNNER_TEMP/macs.txt" | cut -d' ' -f2-)
+          if [ -n "$premier" ] && [ "$premier" != "$RUNNER_NAME" ]; then echo "FINI=1" >> "$GITHUB_ENV"; echo "Un autre Mac s'en occupe."; fi
+      - name: Choisir Xcode
+        if: env.FINI != '1'
+        run: |
+          ls -d /Applications/Xcode*.app
           latest=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
           [ -n "$latest" ] && sudo xcode-select -s "$latest"
           xcodebuild -version
-      - name: Vérifier les types
-        run: |
-          find Volti -name '*.swift' > fichiers.txt
-          set +e
-          xcrun --sdk iphonesimulator swiftc -typecheck -swift-version 5 -D DEBUG -module-name Volti \
-            -target arm64-apple-ios17.0-simulator @fichiers.txt > types.log 2>&1
-          code=$?
-          grep -E '(error|warning):' types.log | sort -u | sed "s#$PWD/##" | tee resume.txt | head -150
-          exit $code
-      - uses: actions/upload-artifact@v5
-        if: always()
-        with:
-          name: types-${{ matrix.mac }}
-          path: |
-            types.log
-            resume.txt
-          retention-days: 7
+      - uses: ./.github/mac
+        with: { n: 1 }
+      - uses: ./.github/mac
+        with: { n: 2 }
+      - uses: ./.github/mac
+        with: { n: 3 }
+      - uses: ./.github/mac
+        with: { n: 4 }
+      - uses: ./.github/mac
+        with: { n: 5 }
+      - uses: ./.github/mac
+        with: { n: 6 }
+      - uses: ./.github/mac
+        with: { n: 7 }
+      - uses: ./.github/mac
+        with: { n: 8 }
+      - uses: ./.github/mac
+        with: { n: 9 }
+      - uses: ./.github/mac
+        with: { n: 10 }
+      - uses: ./.github/mac
+        with: { n: 11 }
+      - uses: ./.github/mac
+        with: { n: 12 }
+      - uses: ./.github/mac
+        with: { n: 13 }
+      - uses: ./.github/mac
+        with: { n: 14 }
+      - uses: ./.github/mac
+        with: { n: 15 }

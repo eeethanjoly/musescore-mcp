@@ -6,3 +6,4 @@ xcuserdata/
 node_modules/
 .wrangler/
 *.ipa
+__pycache__/
