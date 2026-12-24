@@ -17,6 +17,8 @@ final class ScrollStage: UIViewController, Stage, UIScrollViewDelegate, UIGestur
     private var width: CGFloat = 0
     private var link: CADisplayLink?
     private var lastTick: CFTimeInterval = 0
+    /// Position exacte du défilement automatique : UIScrollView arrondit la sienne au pixel, ce qui figerait les vitesses lentes.
+    private var exactY: CGFloat?
     private var isProgrammatic = false
 
     /// Défilement automatique, en points par seconde (0 = arrêté).
@@ -190,9 +192,12 @@ final class ScrollStage: UIViewController, Stage, UIScrollViewDelegate, UIGestur
 
     @objc private func tick(_ l: CADisplayLink) {
         defer { lastTick = l.timestamp }
-        guard lastTick > 0, !scroll.isTracking, !scroll.isDecelerating else { return }
+        guard lastTick > 0, !scroll.isTracking, !scroll.isDecelerating else { exactY = nil; return }
         let maxY = max(scroll.contentSize.height - scroll.bounds.height, 0)
-        let y = min(scroll.contentOffset.y + autoScroll * (l.timestamp - lastTick), maxY)
+        let shown = scroll.contentOffset.y
+        let from = exactY.flatMap { abs($0 - shown) < 1 ? $0 : nil } ?? shown
+        let y = min(from + autoScroll * (l.timestamp - lastTick), maxY)
+        exactY = y
         scroll.contentOffset.y = y
         if y >= maxY { delegate?.turn(0) }
     }
