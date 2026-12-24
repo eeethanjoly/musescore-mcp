@@ -1,0 +1,39 @@
+name: Volti
+
+on:
+  push:
+    branches: [volti]
+  workflow_dispatch:
+
+concurrency:
+  group: volti-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  types:
+    name: Types
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - name: Vérifier les types
+        run: |
+          xcodebuild -version
+          find Volti -name '*.swift' > fichiers.txt
+          set +e
+          xcrun --sdk iphonesimulator swiftc -typecheck -swift-version 5 -D DEBUG -module-name Volti \
+            -target arm64-apple-ios17.0-simulator @fichiers.txt > types.log 2>&1
+          code=$?
+          grep -E '(error|warning):' types.log | sort -u | sed "s#$PWD/##" | tee resume.txt | head -150
+          exit $code
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: types
+          path: |
+            types.log
+            resume.txt
+          retention-days: 7

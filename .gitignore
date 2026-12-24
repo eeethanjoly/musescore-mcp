@@ -1,0 +1,8 @@
+.DS_Store
+build/
+DerivedData/
+*.xcresult
+xcuserdata/
+node_modules/
+.wrangler/
+*.ipa

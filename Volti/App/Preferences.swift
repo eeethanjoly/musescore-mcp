@@ -1,0 +1,140 @@
+import Foundation
+import Observation
+import UIKit
+
+/// Ce qu'une touche de pédale ou de clavier peut déclencher.
+enum PedalAction: String, Codable, CaseIterable, Identifiable, Sendable {
+    case none, next, previous, nextPiece, previousPiece, firstPage, metronome, playPause, controls
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .none: "Rien"
+        case .next: "Page suivante"
+        case .previous: "Page précédente"
+        case .nextPiece: "Morceau suivant"
+        case .previousPiece: "Morceau précédent"
+        case .firstPage: "Retour au début"
+        case .metronome: "Métronome marche / arrêt"
+        case .playPause: "Audio lecture / pause"
+        case .controls: "Afficher les commandes"
+        }
+    }
+}
+
+/// L'outil de dessin, gardé d'une séance à l'autre.
+struct SavedTool: Codable, Equatable, Sendable {
+    enum Kind: String, Codable, Sendable { case pen, pencil, marker, fountain, monoline, crayon, watercolor, eraser, lasso }
+    var kind: Kind = .pen
+    var color: String = "D8402B"
+    var width: Double = 3
+}
+
+struct Preferences: Codable, Equatable, Sendable {
+    var portrait: LayoutMode = .single
+    var landscape: LayoutMode = .double
+    var coverAlone = false
+    var paper: Paper = .white
+    var autoCrop = true
+    var animateTurns = true
+    var keepAwake = true
+    /// Le stylet écrit à tout moment, sans passer par le mode annotation.
+    var pencilWrites = true
+    /// Part de l'écran, de chaque côté, qui tourne la page au toucher.
+    var tapZone = 0.3
+    var showsLinks = true
+    var scrollSpeed = 24.0
+
+    /// Touche (code HID du clavier) → action.
+    var pedal: [Int: PedalAction] = Preferences.defaultPedal
+    var face: FaceGesture = .off
+    var faceSensitivity = 0.5
+
+    var naming: NoteNaming = .french
+    var a4 = 440.0
+    var transposition: Transposition = .concert
+    var clickSound = 0
+    var clickVolume = 0.8
+    var visualBeat = true
+    var tool = SavedTool()
+
+    var librarySort: LibrarySort = .title
+    var libraryAsList = false
+
+    /// Les pédales du commerce se font passer pour un clavier : flèches, page haut/bas, espace, retour.
+    static let defaultPedal: [Int: PedalAction] = [
+        0x4F: .next, 0x51: .next, 0x4E: .next, 0x2C: .next, 0x28: .next,       // droite, bas, page suivante, espace, retour
+        0x50: .previous, 0x52: .previous, 0x4B: .previous, 0x2A: .previous,    // gauche, haut, page précédente, effacement
+    ]
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = Preferences()
+        portrait = c.or(.portrait, d.portrait)
+        landscape = c.or(.landscape, d.landscape)
+        coverAlone = c.or(.coverAlone, d.coverAlone)
+        paper = c.or(.paper, d.paper)
+        autoCrop = c.or(.autoCrop, d.autoCrop)
+        animateTurns = c.or(.animateTurns, d.animateTurns)
+        keepAwake = c.or(.keepAwake, d.keepAwake)
+        pencilWrites = c.or(.pencilWrites, d.pencilWrites)
+        tapZone = min(max(c.or(.tapZone, d.tapZone), 0.1), 0.5)
+        showsLinks = c.or(.showsLinks, d.showsLinks)
+        scrollSpeed = min(max(c.or(.scrollSpeed, d.scrollSpeed), 4), 160)
+        pedal = c.or(.pedal, d.pedal)
+        face = c.or(.face, d.face)
+        faceSensitivity = min(max(c.or(.faceSensitivity, d.faceSensitivity), 0), 1)
+        naming = c.or(.naming, d.naming)
+        a4 = min(max(c.or(.a4, d.a4), 392), 470)
+        transposition = c.or(.transposition, d.transposition)
+        clickSound = c.or(.clickSound, d.clickSound)
+        clickVolume = min(max(c.or(.clickVolume, d.clickVolume), 0), 1)
+        visualBeat = c.or(.visualBeat, d.visualBeat)
+        tool = c.or(.tool, d.tool)
+        librarySort = c.or(.librarySort, d.librarySort)
+        libraryAsList = c.or(.libraryAsList, d.libraryAsList)
+    }
+}
+
+enum LibrarySort: String, Codable, CaseIterable, Identifiable, Sendable {
+    case title, composer, added, opened, rating, difficulty
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .title: "Titre"
+        case .composer: "Compositeur"
+        case .added: "Ajout récent"
+        case .opened: "Joué récemment"
+        case .rating: "Note"
+        case .difficulty: "Difficulté"
+        }
+    }
+}
+
+@MainActor @Observable
+final class PreferenceStore {
+    var value: Preferences {
+        didSet { if value != oldValue { save() } }
+    }
+
+    @ObservationIgnored private let defaults: UserDefaults
+    private static let key = "preferences"
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        if let data = defaults.data(forKey: Self.key), let v = try? JSONDecoder.volti.decode(Preferences.self, from: data) {
+            value = v
+        } else {
+            value = Preferences()
+        }
+    }
+
+    private func save() {
+        if let data = try? JSONEncoder.volti.encode(value) { defaults.set(data, forKey: Self.key) }
+    }
+}

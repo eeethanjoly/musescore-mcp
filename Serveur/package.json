@@ -1,0 +1,15 @@
+{
+  "name": "volti-synchro",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Serveur de synchronisation de Volti (Cloudflare Workers, offre gratuite)",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

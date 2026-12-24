@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "volti-synchro",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  // Cloudflare crée ces deux ressources tout seul au premier déploiement.
+  "kv_namespaces": [{ "binding": "BLOBS" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "volti-synchro" }]
+}

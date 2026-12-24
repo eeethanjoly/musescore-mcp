@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<linearGradient id="f" x1="600" y1="600" x2="815" y2="815" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#D8402B"/><stop offset=".78" stop-color="#D8402B"/><stop offset="1" stop-color="#A92C1B"/></linearGradient>
+<filter id="s" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="26"/></filter>
+<clipPath id="p"><path d="M0 0H1024V552Q1010 640 930 716Q820 820 716 930Q640 1010 552 1024H0Z"/></clipPath>
+</defs>
+<rect width="1024" height="1024" fill="#2A4B9B"/>
+<g clip-path="url(#p)"><rect width="1024" height="1024" fill="#FFFFFF"/><rect x="0" y="178" width="1024" height="15" fill="#1A1D24"/><rect x="0" y="262" width="1024" height="15" fill="#1A1D24"/><rect x="0" y="346" width="1024" height="15" fill="#1A1D24"/><rect x="0" y="430" width="1024" height="15" fill="#1A1D24"/><rect x="0" y="514" width="1024" height="15" fill="#1A1D24"/>
+<path d="M1024 552Q800 590 600 584Q606 800 552 1024Z" fill="rgba(20,24,40,.42)" filter="url(#s)" transform="translate(-14 -10)"/></g>
+<path d="M1024 552Q1010 640 930 716Q820 820 716 930Q640 1010 552 1024Q612 800 592 592Q800 612 1024 552Z" fill="url(#f)"/>
+</svg>
