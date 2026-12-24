@@ -70,17 +70,24 @@ history.replaceState(null, "", location.pathname);
 async function call(method, path, body, raw) {
   const r = await fetch(path, { method, headers: { authorization: "Bearer " + key, ...(raw ? {} : { "content-type": "application/json" }) }, body: raw ? body : body && JSON.stringify(body) });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || "Erreur " + r.status);
+  if (!r.ok) throw Object.assign(new Error(data.error || "Erreur " + r.status), { status: r.status });
   return data;
+}
+async function count() {
+  const info = await call("GET", "/v1/library");
+  $("etat").textContent = "Bibliothèque « " + info.name + " » : " + info.scores + (info.scores > 1 ? " partitions" : " partition") + ". Les PDF déposés ici apparaissent sur tes iPad à la prochaine synchronisation.";
 }
 async function start() {
   if (!key) { $("login").hidden = false; $("key").focus(); return; }
   try {
-    const info = await call("GET", "/v1/library");
+    await count();
     memo.set(key);
     $("login").hidden = true; $("depot").hidden = false;
-    $("etat").textContent = "Bibliothèque « " + info.name + " » : " + info.scores + (info.scores > 1 ? " partitions" : " partition") + ". Les PDF déposés ici apparaissent sur tes iPad à la prochaine synchronisation.";
-  } catch (e) { key = ""; memo.set(""); $("login").hidden = false; $("refus").textContent = e.message; }
+  } catch (e) {
+    // Une panne de réseau ne doit pas faire oublier la clé.
+    if (e.status === 401) { key = ""; memo.set(""); }
+    $("key").value = key; $("login").hidden = false; $("refus").textContent = e.status ? e.message : "Le serveur ne répond pas. Vérifie ta connexion et réessaie.";
+  }
 }
 $("form").addEventListener("submit", (e) => { e.preventDefault(); key = $("key").value.trim(); $("refus").textContent = ""; start(); });
 $("sortir").addEventListener("click", () => { memo.set(""); location.reload(); });
@@ -122,7 +129,7 @@ async function send(file) {
     li.className = "ok"; i.textContent = r.conflicts.length ? "Déjà dans ta bibliothèque" : "Envoyé";
   } catch (e) { li.className = "ko"; i.textContent = e.message; }
 }
-async function sendAll(list) { for (const f of list) await send(f); }
+async function sendAll(list) { for (const f of list) await send(f); await count().catch(() => {}); }
 $("files").addEventListener("change", (e) => { sendAll([...e.target.files]); e.target.value = ""; });
 const zone = $("zone");
 addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("over"); });
