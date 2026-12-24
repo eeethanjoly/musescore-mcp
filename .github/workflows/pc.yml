@@ -1,0 +1,28 @@
+name: PC
+
+on:
+  push:
+    branches: [volti]
+    paths: ["PC/**", ".github/workflows/pc.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  musescore:
+    name: Script MuseScore
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: Serveur
+      - shell: bash
+        working-directory: Serveur
+        run: |
+          WRANGLER_SEND_METRICS=false CI=1 npx wrangler dev --port 8787 --persist-to "$RUNNER_TEMP/s" --show-interactive-dev-session=false > "$RUNNER_TEMP/log" 2>&1 &
+          for _ in $(seq 1 120); do curl -sf http://127.0.0.1:8787/v1/status > /dev/null && break; sleep 0.5; done
+          cle=$(curl -s -X POST http://127.0.0.1:8787/v1/library -d '{"name":"Essai"}' | node -pe 'JSON.parse(require("fs").readFileSync(0)).key')
+          powershell -NoProfile -ExecutionPolicy Bypass -File ../PC/essai.ps1 -Serveur http://127.0.0.1:8787 -Cle "$cle"

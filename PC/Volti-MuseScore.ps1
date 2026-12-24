@@ -80,31 +80,31 @@ function Envoyer([IO.FileInfo]$pdf, [string]$relatif) {
 
 function Passer {
     $faits = 0
-    $racine = (Get-Item $Dossier).FullName.TrimEnd('\')
-    foreach ($source in Get-ChildItem $racine -Recurse -File -Filter '*.mscz') {
+    $racine = (Get-Item -LiteralPath $Dossier).FullName.TrimEnd('\')
+    foreach ($source in Get-ChildItem -LiteralPath $racine -Recurse -File -Filter '*.mscz') {
         $relatif = $source.FullName.Substring($racine.Length + 1)
         # Les copies de secours de MuseScore ne sont pas des partitions.
         if ($relatif -match '(^|\\)\.mscbackup\\') { continue }
         $pdf = Join-Path $Sortie ([IO.Path]::ChangeExtension($relatif, '.pdf'))
-        $aJour = (Test-Path $pdf) -and ((Get-Item $pdf).LastWriteTimeUtc -ge $source.LastWriteTimeUtc)
+        $aJour = (Test-Path -LiteralPath $pdf) -and ((Get-Item -LiteralPath $pdf).LastWriteTimeUtc -ge $source.LastWriteTimeUtc)
         $envoi = "$pdf.envoye"
         if (-not $aJour) {
-            New-Item -ItemType Directory -Force (Split-Path $pdf) | Out-Null
+            [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($pdf)) | Out-Null
             $provisoire = "$pdf.tmp.pdf"
-            Remove-Item $provisoire -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $provisoire -ErrorAction SilentlyContinue
             $p = Start-Process -FilePath $MuseScore -ArgumentList @('-o', "`"$provisoire`"", "`"$($source.FullName)`"") -PassThru -WindowStyle Hidden
             if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Host "  [!] $relatif : MuseScore ne répond pas" -ForegroundColor Red; continue }
-            if (-not (Test-Path $provisoire)) { Write-Host "  [!] $relatif : conversion impossible" -ForegroundColor Red; continue }
-            Move-Item $provisoire $pdf -Force
-            Remove-Item $envoi -ErrorAction SilentlyContinue
+            if (-not (Test-Path -LiteralPath $provisoire)) { Write-Host "  [!] $relatif : conversion impossible" -ForegroundColor Red; continue }
+            Move-Item -LiteralPath $provisoire -Destination $pdf -Force
+            Remove-Item -LiteralPath $envoi -Force -ErrorAction SilentlyContinue
             Write-Host "  [ok] $relatif" -ForegroundColor Green
             $faits++
         }
-        if ($serveur -and -not (Test-Path $envoi)) {
+        if ($serveur -and -not (Test-Path -LiteralPath $envoi)) {
             try {
-                $etat = Envoyer (Get-Item $pdf) $relatif
-                Set-Content $envoi '' -Encoding ASCII
-                (Get-Item $envoi).Attributes = 'Hidden'
+                $etat = Envoyer (Get-Item -LiteralPath $pdf) $relatif
+                Set-Content -LiteralPath $envoi '' -Encoding ASCII
+                (Get-Item -LiteralPath $envoi).Attributes = 'Hidden'
                 $texte = @{ ajoutee = 'ajoutée sur ton iPad'; remplacee = 'mise à jour sur ton iPad, annotations gardées'; identique = 'déjà à jour' }[$etat]
                 Write-Host "       $texte" -ForegroundColor DarkGray
             } catch {
@@ -127,7 +127,7 @@ if (-not $Dossier) {
     }
     $Dossier = Demander 'Où sont tes partitions MuseScore ?' $defaut
 }
-if (-not (Test-Path $Dossier)) { Write-Host "Ce dossier n'existe pas : $Dossier" -ForegroundColor Red; exit 1 }
+if (-not (Test-Path -LiteralPath $Dossier)) { Write-Host "Ce dossier n'existe pas : $Dossier" -ForegroundColor Red; exit 1 }
 if (-not $Sortie) { $Sortie = Demander 'Où ranger les PDF ?' $(if ($memoire.sortie) { $memoire.sortie } else { "$documents\Volti PDF" }) }
 if (-not $Lien) { $Lien = Demander "Lien de dépôt Volti, pour envoyer tout seul sur l'iPad (Réglages, Synchronisation) ?" $(if ($memoire.lien) { $memoire.lien } else { '' }) }
 
