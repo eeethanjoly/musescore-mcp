@@ -91,7 +91,7 @@ fi
 
 if want ipa; then
   # L'optimiseur d'Apple plante parfois sur un fichier : on essaie du plus rapide au plus prudent.
-  for mode in "wholemodule -O" "singlefile -O" "singlefile -Osize" "singlefile -Onone"; do
+  for mode in "singlefile -O" "singlefile -Osize" "singlefile -Onone"; do
     xcodebuild build -project Volti.xcodeproj -scheme Volti -configuration Release -destination 'generic/platform=iOS' \
       -derivedDataPath "$DD-ipa" SWIFT_COMPILATION_MODE="${mode% *}" SWIFT_OPTIMIZATION_LEVEL="${mode#* }" \
       CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= > "$OUT/ipa.log" 2>&1
