@@ -63,7 +63,7 @@ final class JourneyTests: XCTestCase {
         app.typeKey(.rightArrow, modifierFlags: []); settle()
         XCTAssertEqual(counter.label, "2 / 3", "la pédale avance")
         app.typeKey(.pageDown, modifierFlags: []); settle()
-        XCTAssertEqual(counter.label, "3 / 3")
+        XCTAssertEqual(counter.label, "3 / 3", "page bas ; reçu : \(app.descendants(matching: .any)["scene"].firstMatch.value ?? "rien")")
         app.typeKey(.leftArrow, modifierFlags: []); settle()
         XCTAssertEqual(counter.label, "2 / 3", "la pédale recule")
         // Coups rapprochés : aucun ne doit être perdu.

@@ -196,6 +196,61 @@ struct ReaderTests {
         #expect(reader.position.page == 3 && reader.returnPage == nil)
     }
 
+    /// Une page affichée, stylet prêt, avec un trait déjà enregistré.
+    func writing(_ app: AppModel) async throws -> (view: PageView, desk: InkDesk, page: UUID, layer: UUID, display: PageDisplay) {
+        let s = try await add(app, pages: 1, name: "Écrire.pdf")
+        let document = try #require(ScoreDocument(url: app.library.blobs.url(s.file)))
+        let desk = InkDesk(score: s.id, library: app.library), page = s.pages[0], layer = s.layers[0].id
+        desk.saveInk(PKDrawing(strokes: [Fixture.stroke(from: CGPoint(x: 50, y: 200), to: CGPoint(x: 250, y: 200))]), page: page.id, layer: layer)
+        let view = PageView(images: PageImages(document: document), desk: desk)
+        view.frame = CGRect(x: 0, y: 0, width: 600, height: 800)
+        let display = PageDisplay(page: page, size: document.size(of: page), crop: nil, paper: .white, layers: [layer], active: layer, links: [], inkRevision: 0)
+        view.show(display)
+        view.attachCanvas()
+        return (view, desk, page.id, layer, display)
+    }
+
+    func strokes(_ desk: InkDesk, _ page: UUID, _ layer: UUID) -> Int { InkRenderer.drawing(desk.content(page: page, layer: layer).ink)?.strokes.count ?? 0 }
+    func line(_ y: CGFloat) -> PKStroke { Fixture.stroke(from: CGPoint(x: 50, y: y), to: CGPoint(x: 250, y: y)) }
+
+    @Test("écrire en lisant ajoute aux traits d'avant, sans jamais les cacher") func inkWhileReading() async throws {
+        let app = try app()
+        let (view, desk, page, layer, _) = try await writing(app)
+        let canvas = try #require(view.canvas)
+        #expect(canvas.drawing.strokes.isEmpty, "les anciens traits restent portés par l'image")
+        canvas.drawing = PKDrawing(strokes: [line(100)])
+        view.canvasViewDrawingDidChange(canvas); view.flush()
+        #expect(strokes(desk, page, layer) == 2)
+        canvas.drawing = PKDrawing(strokes: [line(100), line(120)])
+        view.canvasViewDrawingDidChange(canvas); view.flush()
+        #expect(strokes(desk, page, layer) == 3, "rien en double")
+        // La gomme reçoit tout le dessin.
+        view.tool = PKEraserTool(.vector)
+        let whole = try #require(view.canvas)
+        #expect(whole.drawing.strokes.count == 3)
+        whole.drawing = PKDrawing(strokes: [line(120)])
+        view.canvasViewDrawingDidChange(whole); view.flush()
+        #expect(strokes(desk, page, layer) == 1)
+    }
+
+    @Test("un trait venu d'un autre iPad pendant qu'on écrit n'est pas perdu") func inkFromElsewhere() async throws {
+        let app = try app()
+        let (view, desk, page, layer, _) = try await writing(app)
+        let canvas = try #require(view.canvas)
+        canvas.drawing = PKDrawing(strokes: [line(100)])
+        view.canvasViewDrawingDidChange(canvas); view.flush()
+        // L'autre iPad ajoute un trait à ce qu'il connaît (deux traits).
+        let there = try #require(InkRenderer.drawing(desk.content(page: page, layer: layer).ink)).strokes + [line(300)]
+        canvas.drawing = PKDrawing(strokes: [line(100), line(120)])
+        view.canvasViewDrawingDidChange(canvas)
+        desk.saveInk(PKDrawing(strokes: there), page: page, layer: layer)
+        view.flush()
+        #expect(strokes(desk, page, layer) == 4)
+        canvas.drawing = PKDrawing(strokes: [line(100), line(120), line(140)])
+        view.canvasViewDrawingDidChange(canvas); view.flush()
+        #expect(strokes(desk, page, layer) == 5)
+    }
+
     @Test("un signet avec une fin se joue comme un morceau") func bookmark() async throws {
         let app = try app()
         let s = try await add(app, pages: 6, name: "Recueil.pdf")

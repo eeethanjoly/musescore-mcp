@@ -28,7 +28,12 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     var side: Side = .center { didSet { if side != oldValue { setNeedsLayout() } } }
     var onLink: (UUID) -> Void = { _ in }
-    var tool: PKTool = PKInkingTool(.pen, color: .black, width: 3) { didSet { canvas?.tool = tool } }
+    var tool: PKTool = PKInkingTool(.pen, color: .black, width: 3) {
+        didSet {
+            canvas?.tool = tool
+            if canvas != nil, needsWholeDrawing != holdsWholeDrawing { flush(); removeCanvas(); reload(); attachCanvas() }
+        }
+    }
 
     private(set) var display: PageDisplay?
     private(set) var geometry: PageGeometry?
@@ -42,7 +47,17 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private let activeInk = UIImageView()
     private let detail = UIImageView()
     private var linkViews: [LinkView] = []
-    private var canvas: PKCanvasView?
+    /// En écriture, la feuille ne porte que les nouveaux traits : les anciens restent dessinés par l'image, toujours complète.
+    /// Pour gommer ou déplacer, elle porte tout le dessin et remplace l'image.
+    private(set) var canvas: PKCanvasView?
+    private var holdsWholeDrawing = false
+    private var needsWholeDrawing: Bool { !(tool is PKInkingTool) }
+    /// L'encre déjà là quand la feuille a été posée ; `saved` : la dernière version que cette vue a lue ou écrite.
+    private var base = Data()
+    private var saved = Data()
+    private var savedCount = 0
+    /// Premiers traits de la feuille que `base` contient déjà.
+    private var inBase = 0
     private var saving: Task<Void, Never>?
     private var loading: Task<Void, Never>?
     private var sharpening: Task<Void, Never>?
@@ -79,6 +94,14 @@ final class PageView: UIView, PKCanvasViewDelegate {
         if old?.links != new.links { rebuildLinks() }
         if old?.page.id != new.page.id { endSharpening() }
         accessibilityIdentifier = "page-\(new.page.source ?? -1)"
+        if canvas != nil, let layer = new.active, saving == nil, desk.content(page: new.page.id, layer: layer).ink != saved {
+            removeCanvas() // un autre appareil a changé cette page : on repart de sa version
+            setNeedsLayout()
+            layoutIfNeeded()
+            reload()
+            attachCanvas()
+            return
+        }
         setNeedsLayout()
         layoutIfNeeded()
         reload()
@@ -118,7 +141,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     }
 
     /// Les images nécessaires pour montrer une région de la page sur `width` points d'écran.
-    private static func requests(for display: PageDisplay, region: CropRect, width: CGFloat, scale: CGFloat, desk: InkDesk) -> Requests {
+    private static func requests(for display: PageDisplay, region: CropRect, width: CGFloat, scale: CGFloat, desk: InkDesk, base: Data? = nil) -> Requests {
         let pixels = max(1, Int((width * max(scale, 1)).rounded(.up)))
         let page = ScoreDocument.Request(source: display.page.source, rotation: display.page.rotation, region: region,
                                          pixelWidth: pixels, paper: display.paper)
@@ -127,7 +150,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         for layer in display.layers {
             var content = desk.content(page: display.page.id, layer: layer)
             if layer == display.active {
-                active.ink = content.ink
+                active.ink = base ?? content.ink
                 content.ink = Data()
             }
             if !content.isEmpty { below.append(content) }
@@ -144,7 +167,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private func reload() {
         guard let display, let g = geometry else { return }
         let region = display.crop ?? .full
-        let r = Self.requests(for: display, region: region, width: g.visible.width, scale: traitCollection.displayScale, desk: desk)
+        let r = Self.requests(for: display, region: region, width: g.visible.width, scale: traitCollection.displayScale, desk: desk, base: canvas == nil ? nil : base)
         let page = r.page, below = r.below, active = r.active
         loading?.cancel()
         let hit = images.cached(page)
@@ -202,10 +225,17 @@ final class PageView: UIView, PKCanvasViewDelegate {
         canvas = c
         full.insertSubview(c, aboveSubview: activeInk)
         placeCanvas()
-        isLoadingDrawing = true
-        c.drawing = InkRenderer.drawing(desk.content(page: display.page.id, layer: layer).ink) ?? PKDrawing()
-        isLoadingDrawing = false
-        if c.drawing.strokes.isEmpty { activeInk.isHidden = true }
+        base = desk.content(page: display.page.id, layer: layer).ink
+        saved = base
+        savedCount = 0
+        inBase = 0
+        holdsWholeDrawing = needsWholeDrawing
+        if holdsWholeDrawing {
+            isLoadingDrawing = true
+            c.drawing = InkRenderer.drawing(base) ?? PKDrawing()
+            isLoadingDrawing = false
+            if c.drawing.strokes.isEmpty { activeInk.isHidden = true }
+        }
     }
 
     func detachCanvas() {
@@ -231,7 +261,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         canvas.contentOffset = .zero
     }
 
-    func canvasViewDidFinishRendering(_ canvasView: PKCanvasView) { activeInk.isHidden = true }
+    func canvasViewDidFinishRendering(_ canvasView: PKCanvasView) { if holdsWholeDrawing { activeInk.isHidden = true } }
 
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
         guard !isLoadingDrawing else { return }
@@ -249,7 +279,19 @@ final class PageView: UIView, PKCanvasViewDelegate {
         pending.cancel()
         saving = nil
         guard let canvas, let display, let layer = display.active else { return }
-        desk.saveInk(canvas.drawing, page: display.page.id, layer: layer)
+        let page = display.page.id
+        let current = desk.content(page: page, layer: layer).ink
+        let written = canvas.drawing.strokes
+        var strokes = written
+        if !holdsWholeDrawing {
+            // La page a changé ailleurs entre-temps : on repart de sa version, qui contient nos traits déjà enregistrés.
+            if current != saved { base = current; inBase = savedCount }
+            strokes = (InkRenderer.drawing(base)?.strokes ?? []) + written.dropFirst(inBase)
+        }
+        savedCount = written.count
+        // Noté avant d'enregistrer : enregistrer rafraîchit aussitôt cette vue.
+        saved = strokes.isEmpty ? Data() : PKDrawing(strokes: strokes).dataRepresentation()
+        desk.saveInk(saved, page: page, layer: layer)
     }
 
     // MARK: Zoom net

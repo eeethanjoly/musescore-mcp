@@ -34,8 +34,12 @@ final class InkDesk {
     }
 
     func saveInk(_ drawing: PKDrawing, page: UUID, layer: UUID) {
+        saveInk(drawing.strokes.isEmpty ? Data() : drawing.dataRepresentation(), page: page, layer: layer)
+    }
+
+    func saveInk(_ ink: Data, page: UUID, layer: UUID) {
         var content = content(page: page, layer: layer)
-        content.ink = drawing.strokes.isEmpty ? Data() : drawing.dataRepresentation()
+        content.ink = ink
         save(content, page: page, layer: layer)
     }
 

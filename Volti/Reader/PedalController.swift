@@ -41,6 +41,9 @@ class PedalController: UIViewController {
         let now = ProcessInfo.processInfo.systemUptime
         if let last, last.code == code, now - last.time < 0.02 { return true }
         last = (code, now)
+        #if DEBUG
+        view.accessibilityValue = "touche \(code)"
+        #endif
         return pedal(code)
     }
 }
