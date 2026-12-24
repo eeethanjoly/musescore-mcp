@@ -16,7 +16,7 @@ for test in tests:
         seen[name] = seen.get(name, 0) + 1
         if seen[name] > 1: name += f"-{seen[name]}"
         if file.suffix.lower() in (".png", ".jpg", ".jpeg", ".heic"):
-            subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "82", str(file), "--out", str(target / f"{name}.jpg")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "60", "-Z", "1300", str(file), "--out", str(target / f"{name}.jpg")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         elif file.suffix.lower() in (".txt", ".log"):
             (target / f"{name}{file.suffix}").write_bytes(file.read_bytes()[:400_000])
 print(sum(seen.values()), "pièces")

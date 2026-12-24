@@ -50,7 +50,8 @@ struct LibraryTests {
         #expect(document.write(to: annotated))
         let library = try library()
         let id = try #require(try await Importer(library: library).add(annotated))
-        let opened = try #require(ScoreDocument(url: library.blobs.url(try #require(library.scores[id]).file)))
+        let saved = try #require(library.scores[id])
+        let opened = try #require(ScoreDocument(url: library.blobs.url(saved.file)))
         let image = try #require(await opened.render(.init(source: 0, rotation: 0, region: .full, pixelWidth: 300, paper: .white)))
         #expect(try Fixture.luminance(image, 230 / 300, 270 / 400) < 0.3)
     }

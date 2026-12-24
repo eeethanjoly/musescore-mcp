@@ -3,12 +3,11 @@ name: Volti
 on:
   push:
     branches: [volti]
-    paths-ignore: ["PC/**", "**.md", ".github/workflows/pc.yml"]
+    paths-ignore: ["PC/**", "resultats/**", "**.md", ".github/workflows/pc.yml"]
   workflow_dispatch:
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   serveur:
@@ -22,16 +21,12 @@ jobs:
       - run: npm ci && npm test
         working-directory: Serveur
 
-  # Un seul Mac travaille à la fois. Il garde le simulateur ouvert et reprend à chaque nouveau commit,
-  # puis s'arrête de lui-même après 20 minutes sans rien.
-  ipad:
-    name: iPad (${{ matrix.mac }})
-    strategy:
-      fail-fast: false
-      matrix:
-        mac: [macos-26-intel, macos-15-intel, macos-26]
-    runs-on: ${{ matrix.mac }}
-    timeout-minutes: 340
+  # Mac Intel : les Mac à puce Apple ont une file d'attente bien plus longue.
+  essais:
+    name: Essais sur iPad simulé
+    runs-on: macos-26-intel
+    timeout-minutes: 110
+    permissions: { contents: write }
     steps:
       # Le téléchargement s'est déjà figé sur ces machines : il abandonne après 30 s sans débit, et recommence.
       - name: Télécharger le code
@@ -44,49 +39,51 @@ jobs:
             echo "essai $essai raté"; sleep 5
           done
           exit 1
-      - name: Laisser la place si un autre Mac travaille déjà
+      - name: Choisir Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)"
+          xcodebuild -version
+      - name: Essais
+        run: bash .github/mac/tour.sh "$RUNNER_TEMP/sortie" construire unites parcours
+      - name: Publier captures dans la branche volti
+        if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs?branch=volti&status=in_progress&per_page=20" --jq '.workflow_runs[].id'); do
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '.jobs[] | select(.status == "in_progress" and (.name | startswith("iPad")) and ([.steps[] | select(.name == "Télécharger le code" and .conclusion == "success")] | length > 0)) | "\(.started_at) \(.runner_name)"'
-          done | sort > "$RUNNER_TEMP/macs.txt"
-          cat "$RUNNER_TEMP/macs.txt"
-          premier=$(head -1 "$RUNNER_TEMP/macs.txt" | cut -d' ' -f2-)
-          if [ -n "$premier" ] && [ "$premier" != "$RUNNER_NAME" ]; then echo "FINI=1" >> "$GITHUB_ENV"; echo "Un autre Mac s'en occupe."; fi
-      - name: Choisir Xcode
-        if: env.FINI != '1'
+          mkdir -p resultats/captures && cp "$RUNNER_TEMP"/sortie/{bilan,unites,parcours}.txt resultats/ 2>/dev/null; cp "$RUNNER_TEMP"/sortie/captures/*.jpg resultats/captures/ 2>/dev/null || true
+          git add -f resultats && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Résultats : captures [skip ci]" || exit 0
+          git config credential.helper '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
+          for _ in 1 2 3 4 5; do git push -q origin HEAD:volti && exit 0; git pull -q --rebase origin volti; sleep 3; done
+          exit 1
+
+  ipa:
+    name: Fichier à installer
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    permissions: { contents: write }
+    steps:
+      # Le téléchargement s'est déjà figé sur ces machines : il abandonne après 30 s sans débit, et recommence.
+      - name: Télécharger le code
+        timeout-minutes: 6
+        env: { GIT_HTTP_LOW_SPEED_LIMIT: "1000", GIT_HTTP_LOW_SPEED_TIME: "30", GIT_TERMINAL_PROMPT: "0" }
         run: |
-          ls -d /Applications/Xcode*.app
-          latest=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
-          [ -n "$latest" ] && sudo xcode-select -s "$latest"
+          git init -q -b volti . && git remote add origin "https://github.com/$GITHUB_REPOSITORY"
+          for essai in 1 2 3 4 5; do
+            git fetch -q --depth 20 origin volti:refs/remotes/origin/volti && git reset -q --hard origin/volti && exit 0
+            echo "essai $essai raté"; sleep 5
+          done
+          exit 1
+      - name: Choisir Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)"
           xcodebuild -version
-      - uses: ./.github/mac
-        with: { n: 1 }
-      - uses: ./.github/mac
-        with: { n: 2 }
-      - uses: ./.github/mac
-        with: { n: 3 }
-      - uses: ./.github/mac
-        with: { n: 4 }
-      - uses: ./.github/mac
-        with: { n: 5 }
-      - uses: ./.github/mac
-        with: { n: 6 }
-      - uses: ./.github/mac
-        with: { n: 7 }
-      - uses: ./.github/mac
-        with: { n: 8 }
-      - uses: ./.github/mac
-        with: { n: 9 }
-      - uses: ./.github/mac
-        with: { n: 10 }
-      - uses: ./.github/mac
-        with: { n: 11 }
-      - uses: ./.github/mac
-        with: { n: 12 }
-      - uses: ./.github/mac
-        with: { n: 13 }
-      - uses: ./.github/mac
-        with: { n: 14 }
-      - uses: ./.github/mac
-        with: { n: 15 }
+      - name: Construire
+        run: bash .github/mac/tour.sh "$RUNNER_TEMP/sortie" ipa
+      - name: Publier Volti.ipa dans la branche volti
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p resultats && cp "$RUNNER_TEMP/sortie/Volti.ipa" resultats/ || exit 0
+          git add -f resultats && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Résultats : Volti.ipa [skip ci]" || exit 0
+          git config credential.helper '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
+          for _ in 1 2 3 4 5; do git push -q origin HEAD:volti && exit 0; git pull -q --rebase origin volti; sleep 3; done
+          exit 1

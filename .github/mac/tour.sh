@@ -1,13 +1,14 @@
 #!/bin/bash
-# Un tour sur le Mac : types, construction, tests, captures, IPA. Les étapes voulues sont dans .github/mac/etapes.
+# Travail du Mac : tour.sh <dossier des résultats> <étapes…>, parmi types, construire, unites, parcours, ipa.
+# Les options (ipad=…, tests=…) sont dans .github/mac/options.
 # Rien n'est effacé : chaque tour écrit dans un dossier neuf, et la machine disparaît à la fin.
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)"
-OUT="$1"; mkdir -p "$OUT"
+OUT="$1"; mkdir -p "$OUT"; shift; STEPS=" $* "; RESULT=0
 WORK=$(mktemp -d "${RUNNER_TEMP:?}/travail.XXXXXX")
 DD="$RUNNER_TEMP/dd"
-want() { grep -qx "$1" .github/mac/etapes; }
-option() { sed -n "s/^$1=//p" .github/mac/etapes | tail -1; }
+want() { [[ "$STEPS" == *" $1 "* ]]; }
+option() { sed -n "s/^$1=//p" .github/mac/options 2>/dev/null | tail -1; }
 say() { echo "[$(date -u +%H:%M:%S)] $*" | tee -a "$OUT/bilan.txt"; }
 errors() { grep -E '(error|warning): ' "$1" | sed "s#$PWD/##g" | sort -u > "$2"; grep -c 'error: ' "$2" || true; }
 say "commit $(git rev-parse --short HEAD) — $(git log -1 --format=%s)"
@@ -19,7 +20,7 @@ if want types; then
     -target "$(uname -m)-apple-ios17.0-simulator" "@$WORK/fichiers.txt" > "$OUT/types.log" 2>&1
   code=$?
   say "types : code $code, $(errors "$OUT/types.log" "$OUT/types.txt") erreurs"
-  if [ $code != 0 ]; then head -100 "$OUT/types.txt"; exit 0; fi
+  if [ $code != 0 ]; then head -100 "$OUT/types.txt"; exit 1; fi
 fi
 
 if want construire || want unites || want parcours; then
@@ -47,7 +48,7 @@ PY
     -derivedDataPath "$DD" -skipMacroValidation CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > "$OUT/construire.log" 2>&1
   code=$?
   say "construction : code $code, $(errors "$OUT/construire.log" "$OUT/construire.txt") erreurs"
-  if [ $code != 0 ]; then grep 'error' "$OUT/construire.txt" | head -60; tail -40 "$OUT/construire.log"; exit 0; fi
+  if [ $code != 0 ]; then grep 'error' "$OUT/construire.txt" | head -60; tail -40 "$OUT/construire.log" | cut -c1-600; exit 1; fi
   wait
   xcrun simctl status_bar "$SIM" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 2>/dev/null
   say "simulateur prêt"
@@ -62,6 +63,7 @@ run_tests() { # nom, options…
   xcrun xcresulttool get test-results tests --path "$WORK/$name.xcresult" > "$OUT/$name.json" 2>/dev/null
   xcrun xcresulttool get test-results summary --path "$WORK/$name.xcresult" > "$OUT/$name-resume.json" 2>/dev/null
   python3 .github/mac/resume.py "$OUT/$name.json" | tee "$OUT/$name.txt"
+  [ $code = 0 ] || RESULT=1
   say "$name : code $code, $(python3 -c "import json;d=json.load(open('$OUT/$name-resume.json'));print(d.get('passedTests'),'réussis,',d.get('failedTests'),'ratés')" 2>/dev/null)"
 }
 
@@ -84,6 +86,7 @@ if want parcours; then
   python3 .github/mac/captures.py "$WORK/pieces" "$OUT/captures"
   mkdir -p "$OUT/plantages"
   find ~/Library/Logs/DiagnosticReports -name 'Volti*' -mmin -40 -exec cp {} "$OUT/plantages" \; 2>/dev/null
+  for f in "$OUT"/plantages/*; do [ -f "$f" ] && say "plantage : $(basename "$f")" && head -c 9000 "$f"; done
 fi
 
 if want ipa; then
@@ -96,6 +99,7 @@ if want ipa; then
     ditto "$DD-ipa/Build/Products/Release-iphoneos/Volti.app" "$WORK/ipa/Payload/Volti.app"
     (cd "$WORK/ipa" && zip -qry Volti.ipa Payload) && cp "$WORK/ipa/Volti.ipa" "$OUT/"
     say "IPA : $(du -h "$OUT/Volti.ipa" | cut -f1)"
-  else grep 'error' "$OUT/ipa.txt" | head -40; tail -30 "$OUT/ipa.log"; fi
+  else grep 'error' "$OUT/ipa.txt" | head -40; tail -30 "$OUT/ipa.log" | cut -c1-600; RESULT=1; fi
 fi
-say "fin du tour"
+say "fin"
+exit $RESULT
