@@ -1,46 +1,10 @@
-✓ JourneyTests / test01EmptyLibrary() (57s)
-✗ JourneyTests / test02ReadAndTurn() (1m 12s)
+✗ JourneyTests / test01EmptyLibrary() (30s)
+    JourneyTests.swift:9: Failed to get list of active applications: Accessibility error Unknown kAXError value -25218 from AXUIElementCopyMultipleAttributeValues for 1102
+✗ JourneyTests / test02ReadAndTurn() (2m 51s)
     JourneyTests.swift:66: XCTAssertEqual failed: ("2 / 3") is not equal to ("3 / 3")
     JourneyTests.swift:68: XCTAssertEqual failed: ("1 / 3") is not equal to ("2 / 3") - la pédale recule
-✓ JourneyTests / test03Layouts() (1m 54s)
-✗ JourneyTests / test04Annotate() (1m 43s)
-    JourneyTests.swift:139: failed - la saisie de texte ne s'ouvre pas
-    JourneyTests.swift:151: Failed to get matching snapshot: No matches found for Elements matching predicate '"compteur" IN identifiers' from input {(
-    Button, label: 'Poignée de feuille', value: Fiche sur la moiti...,
-    Button, identifier: 'fin-annotation', label: 'OK',
-    Button, identifier: 'arrow.uturn.backward', label: 'Annuler',
-    Button, identifier: 'arrow.uturn.forward', label: 'Rétablir', Disabled,
-    Button, identifier: 'outil-pencil', label: 'Stylet',
-    Button, identifier: 'outil-symbols', label: 'Symboles',
-    Button, identifier: 'outil-text', label: 'Texte',
-    Button, identifier: 'outil-links', label: 'Renvois', Selected,
-    Button, identifier: 'chevron.left', label: 'Page précédente', Disabled,
-    Button, identifier: 'chevron.right', label: 'Page suivante',
-    Button, identifier: 'calques', label: 'Calques',
-    Button, label: 'Renvoi vers la page 3',
-    Button,
-    Button, label: 'Renvoi vers la page 3',
-    Button, label: 'Afficher la barre latérale',
-    Button, label: 'Affichage',
-    Button, identifier: 'ajouter', label: 'Ajouter',
-    Button, label: 'Annuler',
-    Button, label: 'Hymne à la joie, Ludwig van Beethoven, favori',
-    Button, label: 'Menuet en sol majeur, BWV Anh. 114, Christian Petzold',
-    Button, label: 'Prélude en do majeur, BWV 846, Johann Sebastian Bach',
-    Button, label: 'Page 1',
-    Button, label: 'Page 2',
-    Button, label: 'Page 3'
-)}
-Possibly caused by runtime issues:
-Automation type mismatch: computed Button from legacy attributes vs PopUpButton from modern attribute. Input attributes and values: {
-    "XC_kAXXCAttributeAutomationType" = 14;
-    "XC_kAXXCAttributeElementBaseType" = UIResponder;
-    "XC_kAXXCAttributeElementType" = "SwiftUI.AccessibilityNode";
-    "XC_kAXXCAttributeTraits" = 1245540515841;
-}
-See test report attachments for more detail.
-✓ JourneyTests / test05Tools() (1m 48s)
-✓ JourneyTests / test06Setlist() (1m 45s)
-✗ JourneyTests / test07SettingsAndTransfer() (1m 5s)
-    JourneyTests.swift:214: XCTAssertTrue failed
-    JourneyTests.swift:215: Failed to tap "Réglages" Button: No matches found for first query match sequence: `Descendants matching type Button` -> `Elements matching predicate '"Réglages" IN identifiers'`, given input App element pid: 43891
+✓ JourneyTests / test03Layouts() (1m 30s)
+✓ JourneyTests / test04Annotate() (3m 39s)
+✓ JourneyTests / test05Tools() (2m 31s)
+✓ JourneyTests / test06Setlist() (1m 9s)
+✓ JourneyTests / test07SettingsAndTransfer() (1m 19s)

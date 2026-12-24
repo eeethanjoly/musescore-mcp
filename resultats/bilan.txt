@@ -1,8 +1,8 @@
-[21:53:35] commit 86d5202 — Demande de Mac autonome
-[21:53:37] 26.7.3 x86_64 — Xcode 26.6 Build version 17F113 
-[21:53:44] simulateur : iPad Air 11-inch (M4) (C6D2997E-6F07-43FC-B9AC-832B7AC6F06B) (Shutdown)
-[22:06:22] construction : code 0, 0 erreurs
-[22:06:34] simulateur prêt
-[22:20:34] unites : code 65, 79 réussis, 1 ratés
-[22:34:30] parcours : code 65, 4 réussis, 3 ratés
-[22:34:51] fin
+[22:43:46] commit dfa2f64 — Résultats : Volti.ipa [skip ci]
+[22:43:47] 26.7.3 x86_64 — Xcode 26.6 Build version 17F113 
+[22:43:52] simulateur : iPad Air 11-inch (M4) (C6D2997E-6F07-43FC-B9AC-832B7AC6F06B) (Shutdown)
+[22:55:58] construction : code 0, 0 erreurs
+[22:56:23] simulateur prêt
+[23:01:35] unites : code 0, 81 réussis, 0 ratés
+[23:19:43] parcours : code 65, 5 réussis, 2 ratés
+[23:20:01] fin
