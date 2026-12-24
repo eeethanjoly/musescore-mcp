@@ -33,13 +33,22 @@ jobs:
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 340
     steps:
-      - uses: actions/checkout@v6
-        with: { ref: volti }
+      # Le téléchargement s'est déjà figé sur ces machines : il abandonne après 30 s sans débit, et recommence.
+      - name: Télécharger le code
+        timeout-minutes: 6
+        env: { GIT_HTTP_LOW_SPEED_LIMIT: "1000", GIT_HTTP_LOW_SPEED_TIME: "30", GIT_TERMINAL_PROMPT: "0" }
+        run: |
+          git init -q -b volti . && git remote add origin "https://github.com/$GITHUB_REPOSITORY"
+          for essai in 1 2 3 4 5; do
+            git fetch -q --depth 20 origin volti:refs/remotes/origin/volti && git reset -q --hard origin/volti && exit 0
+            echo "essai $essai raté"; sleep 5
+          done
+          exit 1
       - name: Laisser la place si un autre Mac travaille déjà
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs?branch=volti&status=in_progress&per_page=20" --jq '.workflow_runs[].id'); do
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '.jobs[] | select(.status == "in_progress" and (.name | startswith("iPad"))) | "\(.started_at) \(.runner_name)"'
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '.jobs[] | select(.status == "in_progress" and (.name | startswith("iPad")) and ([.steps[] | select(.name == "Télécharger le code" and .conclusion == "success")] | length > 0)) | "\(.started_at) \(.runner_name)"'
           done | sort > "$RUNNER_TEMP/macs.txt"
           cat "$RUNNER_TEMP/macs.txt"
           premier=$(head -1 "$RUNNER_TEMP/macs.txt" | cut -d' ' -f2-)
