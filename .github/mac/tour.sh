@@ -90,10 +90,16 @@ if want parcours; then
 fi
 
 if want ipa; then
-  xcodebuild build -project Volti.xcodeproj -scheme Volti -configuration Release -destination 'generic/platform=iOS' \
-    -derivedDataPath "$DD-ipa" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= > "$OUT/ipa.log" 2>&1
-  code=$?
-  say "appareil : code $code, $(errors "$OUT/ipa.log" "$OUT/ipa.txt") erreurs"
+  # L'optimiseur d'Apple plante parfois sur un fichier : on essaie du plus rapide au plus prudent.
+  for mode in "wholemodule -O" "singlefile -O" "singlefile -Osize" "singlefile -Onone"; do
+    xcodebuild build -project Volti.xcodeproj -scheme Volti -configuration Release -destination 'generic/platform=iOS' \
+      -derivedDataPath "$DD-ipa" SWIFT_COMPILATION_MODE="${mode% *}" SWIFT_OPTIMIZATION_LEVEL="${mode#* }" \
+      CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= > "$OUT/ipa.log" 2>&1
+    code=$?
+    say "appareil ($mode) : code $code, $(errors "$OUT/ipa.log" "$OUT/ipa.txt") erreurs"
+    [ $code = 0 ] && break
+    grep -E '^[0-9]+\.[[:space:]]' "$OUT/ipa.log" | cut -c1-500 | sort -u | head -12
+  done
   if [ $code = 0 ]; then
     mkdir -p "$WORK/ipa/Payload"
     ditto "$DD-ipa/Build/Products/Release-iphoneos/Volti.app" "$WORK/ipa/Payload/Volti.app"

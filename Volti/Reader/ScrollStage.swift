@@ -3,7 +3,7 @@ import UIKit
 
 /// Le défilement continu : toutes les pages les unes sous les autres, à la largeur de l'écran.
 /// Une pédale avance de presque un écran, sans jamais sauter un système.
-final class ScrollStage: UIViewController, Stage, UIScrollViewDelegate, UIGestureRecognizerDelegate, UIPencilInteractionDelegate {
+final class ScrollStage: PedalController, Stage, UIScrollViewDelegate, UIGestureRecognizerDelegate, UIPencilInteractionDelegate {
     weak var delegate: StageDelegate?
     /// Prévient le lecteur quand la page du haut change au doigt.
     var onPage: (Int) -> Void = { _ in }
@@ -53,12 +53,6 @@ final class ScrollStage: UIViewController, Stage, UIScrollViewDelegate, UIGestur
     }
 
     override var prefersHomeIndicatorAutoHidden: Bool { true }
-    override var canBecomeFirstResponder: Bool { true }
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        becomeFirstResponder()
-    }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
@@ -216,13 +210,7 @@ final class ScrollStage: UIViewController, Stage, UIScrollViewDelegate, UIGestur
         !(touch.view is LinkView) && !(touch.view?.superview is LinkView)
     }
 
-    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        let handled = presses.contains { press in
-            guard let key = press.key, key.modifierFlags.isDisjoint(with: [.command, .control, .alternate]) else { return false }
-            return delegate?.keyPressed(key.keyCode.rawValue) ?? false
-        }
-        if !handled { super.pressesBegan(presses, with: event) }
-    }
+    override func pedal(_ code: Int) -> Bool { delegate?.keyPressed(code) ?? false }
 
     func pencilInteractionDidTap(_ interaction: UIPencilInteraction) { delegate?.pencilDoubleTapped() }
 }

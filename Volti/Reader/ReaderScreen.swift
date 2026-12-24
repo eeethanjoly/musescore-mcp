@@ -25,6 +25,7 @@ struct ReaderScreen: View {
             .tint(.crayonBleu)
             .presentationDetents(detents(panel))
             .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+            .presentationBackground(Color(uiColor: .systemGroupedBackground))
             .presentationSizing(panel)
         }
         .onChange(of: model.mode) { _, mode in

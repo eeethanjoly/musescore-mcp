@@ -71,7 +71,8 @@ extension View {
     @ViewBuilder
     func floatingBar<S: Shape>(in shape: S) -> some View {
         if #available(iOS 26.0, *) {
-            self.glassEffect(.regular, in: shape)
+            // Un fond sous le verre : sans lui, le titre et les portées se lisent à travers les boutons.
+            self.background(Color(uiColor: .systemBackground).opacity(0.8), in: shape).glassEffect(.regular, in: shape)
         } else {
             self.background(.regularMaterial, in: shape)
                 .overlay(shape.stroke(.primary.opacity(0.08), lineWidth: 0.5))

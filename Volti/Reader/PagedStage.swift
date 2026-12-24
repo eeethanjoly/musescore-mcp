@@ -43,7 +43,7 @@ protocol Stage: AnyObject {
 ///
 /// En avançant, c'est la page lue qui s'en va, et la suivante est déjà en place dessous, immobile :
 /// on peut lire sa première mesure dès le début du geste.
-final class PagedStage: UIViewController, Stage, UIGestureRecognizerDelegate, UIPencilInteractionDelegate {
+final class PagedStage: PedalController, Stage, UIGestureRecognizerDelegate, UIPencilInteractionDelegate {
     weak var delegate: StageDelegate?
 
     private let images: PageImages
@@ -86,12 +86,6 @@ final class PagedStage: UIViewController, Stage, UIGestureRecognizerDelegate, UI
     }
 
     override var prefersHomeIndicatorAutoHidden: Bool { true }
-    override var canBecomeFirstResponder: Bool { true }
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        becomeFirstResponder()
-    }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
@@ -347,13 +341,7 @@ final class PagedStage: UIViewController, Stage, UIGestureRecognizerDelegate, UI
 
     // MARK: Pédale, clavier, stylet
 
-    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        let handled = presses.contains { press in
-            guard let key = press.key, key.modifierFlags.isDisjoint(with: [.command, .control, .alternate]) else { return false }
-            return delegate?.keyPressed(key.keyCode.rawValue) ?? false
-        }
-        if !handled { super.pressesBegan(presses, with: event) }
-    }
+    override func pedal(_ code: Int) -> Bool { delegate?.keyPressed(code) ?? false }
 
     func pencilInteractionDidTap(_ interaction: UIPencilInteraction) { delegate?.pencilDoubleTapped() }
 }

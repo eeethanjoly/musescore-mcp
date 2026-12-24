@@ -193,7 +193,7 @@ struct Score: Codable, Hashable, Identifiable, Sendable {
         self.id = id
         self.title = title
         self.composer = composer
-        self.addedAt = addedAt
+        self.addedAt = addedAt.storable
         self.file = file
         self.layers = [AnnotationLayer(id: Score.defaultLayerID(for: id), name: "Mes notes")]
     }
@@ -308,7 +308,7 @@ struct Setlist: Codable, Hashable, Identifiable, Sendable {
         self.title = title
         self.date = date
         self.entries = entries
-        self.createdAt = createdAt
+        self.createdAt = createdAt.storable
     }
 
     init(from decoder: Decoder) throws {
@@ -372,6 +372,11 @@ extension KeyedDecodingContainer {
     func optional<T: Decodable>(_ key: Key) -> T? {
         (try? decodeIfPresent(T.self, forKey: key)) ?? nil
     }
+}
+
+extension Date {
+    /// Arrondie au 1/64 de seconde : relue du disque, elle est exactement la même.
+    var storable: Date { Date(timeIntervalSince1970: (timeIntervalSince1970 * 64).rounded() / 64) }
 }
 
 extension JSONEncoder {

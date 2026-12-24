@@ -261,3 +261,11 @@ struct HTTPTests {
         #expect(HTTPRequest.parse(Data(repeating: 65, count: 20_000)) == .invalid)
     }
 }
+
+@Test("une fiche relue du disque est exactement la même") func storableDates() throws {
+    let file = FileRef(hash: String(repeating: "0", count: 64), ext: "pdf", size: 1)
+    for i in 0..<2000 {
+        let score = Score(title: "Étude", addedAt: Date(timeIntervalSince1970: 1_797_000_000 + Double(i) * 1234.567891), file: file)
+        #expect(try JSONDecoder.volti.decode(Score.self, from: JSONEncoder.volti.encode(score)) == score)
+    }
+}

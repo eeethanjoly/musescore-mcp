@@ -183,13 +183,13 @@ final class AnnotationStage: UIViewController, PKCanvasViewDelegate, PKToolPicke
         let wanted = (layer: model.layer, tool: model.tool, finger: model.fingerDraws)
         guard applied == nil || applied! != wanted else { rebuildLinks(); return }
         if let applied, applied.layer != wanted.layer { flush(); self.applied = wanted; load() }
+        if applied?.tool != wanted.tool { board.selection = nil }
         applied = wanted
         let writes = model.tool == .pencil
         canvas.drawingGestureRecognizer.isEnabled = writes
         canvas.drawingPolicy = model.fingerDraws ? .anyInput : .pencilOnly
         canvas.panGestureRecognizer.minimumNumberOfTouches = writes && model.fingerDraws ? 2 : 1
         board.isUserInteractionEnabled = !writes
-        if writes { board.selection = nil }
         picker.setVisible(writes, forFirstResponder: canvas)
         canvas.becomeFirstResponder()
         rebuildLinks()

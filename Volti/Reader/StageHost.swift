@@ -61,7 +61,7 @@ struct KeyListener: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> Controller { Controller(onKey: onKey) }
     func updateUIViewController(_ c: Controller, context: Context) { c.onKey = onKey }
 
-    final class Controller: UIViewController {
+    final class Controller: PedalController {
         var onKey: (Int) -> Bool
 
         init(onKey: @escaping (Int) -> Bool) {
@@ -72,12 +72,6 @@ struct KeyListener: UIViewControllerRepresentable {
         @available(*, unavailable)
         required init?(coder: NSCoder) { fatalError() }
 
-        override var canBecomeFirstResponder: Bool { true }
-        override func viewDidAppear(_ animated: Bool) { super.viewDidAppear(animated); becomeFirstResponder() }
-
-        override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-            let handled = presses.contains { $0.key.map { onKey($0.keyCode.rawValue) } ?? false }
-            if !handled { super.pressesBegan(presses, with: event) }
-        }
+        override func pedal(_ code: Int) -> Bool { onKey(code) }
     }
 }

@@ -211,6 +211,7 @@ final class JourneyTests: XCTestCase {
         app.buttons["Terminé"].tap(); settle()
         XCUIDevice.shared.orientation = .landscapeLeft; settle(2)
         let settings = app.buttons["Réglages"].firstMatch
+        if !settings.exists { app.buttons["Afficher la barre latérale"].firstMatch.tap(); settle(1) }
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         settings.tap(); settle(1)
         shot("26-reglages")

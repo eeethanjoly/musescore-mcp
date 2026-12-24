@@ -236,6 +236,7 @@ struct AnnotationDialogs: ViewModifier {
             }
             .sheet(item: $model.newLink) { spot in
                 PagePicker(reader: reader, title: "Aller à quelle page ?") { target in
+                    model.newLink = nil
                     guard let id = reader.score?.id else { return }
                     app.library.update(id) { $0.links.append(JumpLink(page: page.id, x: spot.x, y: spot.y, target: target.id)) }
                     model.stage?.rebuildLinks()
@@ -258,7 +259,7 @@ struct PagePicker: View {
                 if let images = reader.images {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 16)], spacing: 16) {
                         ForEach(Array(reader.pages.enumerated()), id: \.element.id) { index, page in
-                            Button { choose(page); dismiss() } label: {
+                            Button { dismiss(); choose(page) } label: {
                                 VStack(spacing: 5) {
                                     PageThumbnail(images: images, page: page, width: 104).aspectRatio(0.72, contentMode: .fit)
                                     Text("\(index + 1)").font(.footnote).monospacedDigit()
@@ -276,5 +277,6 @@ struct PagePicker: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
+        .presentationBackground(Color(uiColor: .systemGroupedBackground))
     }
 }
