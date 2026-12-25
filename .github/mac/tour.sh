@@ -75,7 +75,9 @@ if want unites; then
     curl -s -X POST http://127.0.0.1:8787/v1/library -d '{"name":"Essai"}' | python3 -c 'import json,sys;print(json.load(sys.stdin)["key"])' > "$RUNNER_TEMP/cle" 2>> "$OUT/npm.log"
   fi
   export TEST_RUNNER_VOLTI_SERVER=http://127.0.0.1:8787 TEST_RUNNER_VOLTI_KEY="$(cat "$RUNNER_TEMP/cle")"
+  export TEST_RUNNER_VOLTI_NOTES="$OUT/notes"
   run_tests unites -only-testing:VoltiTests
+  cat "$OUT/notes/notes.txt" 2>/dev/null | tee -a "$OUT/bilan.txt"
 fi
 
 if want parcours; then

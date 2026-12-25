@@ -146,6 +146,8 @@ final class JourneyTests: XCTestCase {
         target.tap(); settle(1)
         app.buttons["fin-annotation"].tap(); settle(1.5)
         shot("14-lecture-annotee")
+        settle(8)
+        shot("14b-lecture-annotee-plus-tard")
         // Le renvoi saute à la page 3, puis on revient.
         app.buttons["Renvoi vers la page 3"].firstMatch.tap(); settle()
         XCTAssertEqual(counter.label, "3 / 3")

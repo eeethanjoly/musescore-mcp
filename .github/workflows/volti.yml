@@ -66,7 +66,7 @@ jobs:
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          mkdir -p resultats/captures && cp "$RUNNER_TEMP"/sortie/{bilan,unites,parcours}.txt resultats/ 2>/dev/null; cp "$RUNNER_TEMP"/sortie/captures/*.jpg resultats/captures/ 2>/dev/null || true
+          mkdir -p resultats/captures && cp "$RUNNER_TEMP"/sortie/{bilan,unites,parcours}.txt resultats/ 2>/dev/null; cp "$RUNNER_TEMP"/sortie/notes/*.png resultats/captures/ 2>/dev/null; cp "$RUNNER_TEMP"/sortie/captures/*.jpg resultats/captures/ 2>/dev/null || true
           git add -f resultats && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Résultats : captures [skip ci]" || exit 0
           git config credential.helper '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
           for _ in 1 2 3 4 5; do git push -q origin HEAD:volti && exit 0; git pull -q --rebase origin volti; sleep 3; done

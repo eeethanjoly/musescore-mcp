@@ -49,6 +49,27 @@ enum Fixture {
         return (CGFloat(pixel[0]) + CGFloat(pixel[1]) + CGFloat(pixel[2])) / 765
     }
 
+    /// Opacité d'une image transparente au point donné.
+    static func alpha(_ image: UIImage, _ x: CGFloat, _ y: CGFloat) throws -> CGFloat {
+        let cg = try #require(image.cgImage)
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let c = try #require(CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let w = CGFloat(cg.width), h = CGFloat(cg.height)
+        c.draw(cg, in: CGRect(x: -x * w, y: -(1 - y) * h, width: w, height: h))
+        return CGFloat(pixel[3]) / 255
+    }
+
+    /// Laisse une mesure et une image au Mac qui fait tourner les essais (`VOLTI_NOTES`).
+    static func note(_ text: String, image: UIImage? = nil, name: String = "") {
+        guard let folder = ProcessInfo.processInfo.environment["VOLTI_NOTES"].map({ URL(fileURLWithPath: $0) }) else { return }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let log = folder.appendingPathComponent("notes.txt")
+        let old = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
+        try? (old + text + "\n").write(to: log, atomically: true, encoding: .utf8)
+        if let data = image?.pngData() { try? data.write(to: folder.appendingPathComponent(name + ".png")) }
+    }
+
     static func stroke(from a: CGPoint, to b: CGPoint, color: UIColor = .black, date: Date = Date()) -> PKStroke {
         let points = stride(from: 0.0, through: 1, by: 0.05).map { t in
             PKStrokePoint(location: CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t), timeOffset: t, size: CGSize(width: 6, height: 6), opacity: 1, force: 1, azimuth: 0, altitude: .pi / 2)
@@ -191,6 +212,25 @@ struct InkTests {
         let flat = UIGraphicsImageRenderer(size: image.size).image { c in UIColor.white.setFill(); c.fill(CGRect(origin: .zero, size: image.size)); image.draw(at: .zero) }
         #expect(try Fixture.luminance(flat, 0.5, 0.5) < 0.4)
         #expect(try Fixture.luminance(flat, 0.5, 0.1) > 0.95)
+    }
+
+    @Test("un trait est dessiné d'un bout à l'autre, à la taille d'un écran", arguments: [600, 1640, 2400])
+    func wholeStroke(width: Int) async throws {
+        let red = Fixture.stroke(from: CGPoint(x: 180, y: 360), to: CGPoint(x: 330, y: 400), color: .red)
+        let layer = content([red])
+        for region in [CropRect.full, CropRect(x: 0.06, y: 0.05, width: 0.88, height: 0.9)] {
+            let r = InkRenderer.Request(contents: [layer], pageSize: CGSize(width: 595, height: 842), region: region, pixelWidth: width, paper: .white)
+            let start = Date()
+            let image = try #require(await Task.detached { InkRenderer.image(r) }.value)
+            let time = Date().timeIntervalSince(start)
+            let found = try (1..<20).filter { i in
+                let t = Double(i) / 20
+                let x = ((180 + 150 * t) / 595 - region.x) / region.width, y = ((360 + 40 * t) / 842 - region.y) / region.height
+                return try Fixture.alpha(image, x, y) > 0.3
+            }
+            Fixture.note("largeur \(width), région \(region.width) : \(found.count)/19 points, \(String(format: "%.2f", time)) s", image: image, name: "trait-\(width)-\(region.width)")
+            #expect(found.count == 19)
+        }
     }
 
     @Test("rien à dessiner : pas d'image") func empty() {
