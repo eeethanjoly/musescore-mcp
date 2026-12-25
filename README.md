@@ -2,7 +2,9 @@
 
 Lecteur de partitions gratuit pour iPad : lire, annoter au stylet, préparer des setlists, tourner les pages à la pédale. Le nom vient de *volti subito*, « tourne vite ».
 
-> En cours de mise au point. L'app n'a pas encore été essayée sur un vrai iPad.
+> Première version, essayée seulement sur un iPad simulé. À vérifier sur un vrai iPad : Apple Pencil, pédale, micro, caméra.
+
+Le fichier à installer est `resultats/Volti.ipa`.
 
 ## Installer sur l'iPad depuis Windows
 
@@ -16,6 +18,10 @@ Il faut un identifiant Apple gratuit, un câble et [Sideloadly](https://sideload
 **Avec un compte gratuit, l'app cesse de s'ouvrir au bout de 7 jours.** Laisse le renouvellement automatique de Sideloadly activé, avec le PC allumé et sur le même Wi-Fi que l'iPad. Tes partitions restent en place. Ne supprime pas l'app pour la renouveler : cela les effacerait.
 
 Un proche peut l'installer de la même façon, avec son ordinateur et son identifiant Apple.
+
+## Pédale Bluetooth
+
+Relie-la dans Réglages, Bluetooth. Si elle a plusieurs modes, choisis **flèches gauche et droite** : c'est celui qui a été vérifié. Les touches se changent dans Volti, Réglages, Tourner sans les mains.
 
 ## Mettre tes partitions
 
