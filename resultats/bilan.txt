@@ -1,8 +1,16 @@
-[00:00:44] commit a637d59 — Résultats : Volti.ipa [skip ci]
-[00:00:44] 26.7.3 x86_64 — Xcode 26.6 Build version 17F113 
-[00:00:50] simulateur : iPad Air 11-inch (M4) (C6D2997E-6F07-43FC-B9AC-832B7AC6F06B) (Shutdown)
-[00:11:49] construction : code 0, 0 erreurs
-[00:12:00] simulateur prêt
-[00:24:11] unites : code 0, 83 réussis, 0 ratés
-[00:42:58] parcours : code 65, 6 réussis, 1 ratés
-[00:43:37] fin
+[00:48:16] commit 4bef291 — Résultats : Volti.ipa [skip ci]
+[00:48:17] 26.7.3 x86_64 — Xcode 26.6 Build version 17F113 
+[00:48:21] simulateur : iPad Air 11-inch (M4) (C6D2997E-6F07-43FC-B9AC-832B7AC6F06B) (Shutdown)
+[00:59:20] construction : code 0, 0 erreurs
+[00:59:26] simulateur prêt
+[01:06:54] unites : code 0, 84 réussis, 0 ratés
+largeur 600, région 1.0 : 19/19 points, 0.05 s
+largeur 600, région 0.88 : 19/19 points, 0.04 s
+largeur 1640, région 1.0 : 19/19 points, 2.84 s
+largeur 1640, région 0.88 : 19/19 points, 0.38 s
+largeur 2400, région 1.0 : 19/19 points, 10.15 s
+largeur 2400, région 0.88 : 19/19 points, 1.55 s
+[01:11:13] parcours : code 65, 0 réussis, 1 ratés
+[01:11:13] relance du simulateur
+[01:20:53] parcours : code 0, 1 réussis, 0 ratés
+[01:20:56] fin

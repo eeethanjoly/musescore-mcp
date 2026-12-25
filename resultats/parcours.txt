@@ -1,9 +1,1 @@
-✓ JourneyTests / test01EmptyLibrary() (1m 17s)
-✗ JourneyTests / test02ReadAndTurn() (1m 25s)
-    JourneyTests.swift:66: XCTAssertEqual failed: ("2 / 3") is not equal to ("3 / 3") - page bas ; reçu : touche 79
-    JourneyTests.swift:68: XCTAssertEqual failed: ("1 / 3") is not equal to ("2 / 3") - la pédale recule
-✓ JourneyTests / test03Layouts() (2m 18s)
-✓ JourneyTests / test04Annotate() (4m 2s)
-✓ JourneyTests / test05Tools() (1m 53s)
-✓ JourneyTests / test06Setlist() (1m 5s)
-✓ JourneyTests / test07SettingsAndTransfer() (1m 33s)
+✓ JourneyTests / test04Annotate() (4m 4s)
