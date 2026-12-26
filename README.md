@@ -2,7 +2,7 @@
 
 Lecteur de partitions gratuit pour iPad : lire, annoter au stylet, préparer des setlists, tourner les pages à la pédale. Le nom vient de *volti subito*, « tourne vite ».
 
-> Première version, essayée seulement sur un iPad simulé. À vérifier sur un vrai iPad : Apple Pencil, pédale, micro, caméra.
+> Deuxième version, essayée seulement sur un iPad simulé. À vérifier sur un vrai iPad : Apple Pencil, pédale, micro, caméra.
 
 Le fichier à installer est `resultats/Volti.ipa`.
 
