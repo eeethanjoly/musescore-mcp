@@ -62,8 +62,8 @@ final class JourneyTests: XCTestCase {
         // La pédale Bluetooth se présente comme un clavier.
         app.typeKey(.rightArrow, modifierFlags: []); settle()
         XCTAssertEqual(counter.label, "2 / 3", "la pédale avance")
-        app.typeKey(.pageDown, modifierFlags: []); settle()
-        XCTAssertEqual(counter.label, "3 / 3", "page bas ; reçu : \(app.descendants(matching: .any)["scene"].firstMatch.value ?? "rien")")
+        app.typeKey(.downArrow, modifierFlags: []); settle()
+        XCTAssertEqual(counter.label, "3 / 3")
         app.typeKey(.leftArrow, modifierFlags: []); settle()
         XCTAssertEqual(counter.label, "2 / 3", "la pédale recule")
         // Coups rapprochés : aucun ne doit être perdu.
@@ -219,5 +219,53 @@ final class JourneyTests: XCTestCase {
         shot("26-reglages")
         app.descendants(matching: .any)["reglage-synchro"].firstMatch.tap(); settle(1)
         shot("27-synchronisation")
+    }
+
+    func test08FollowMusic() {
+        launch("-exemples")
+        openPrelude()
+        app.buttons["suivre"].tap(); settle(6)
+        shot("28-suivi")
+        app.buttons["boucle-ligne"].tap(); settle(0.6)
+        shot("29-suivi-boucle")
+        app.buttons["boucle-ligne"].tap()
+        // Appui long sur le dernier système : la musique y saute, puis la page tourne toute seule.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.9)).press(forDuration: 0.9)
+        let turned = expectation(for: NSPredicate(format: "label == '2 / 3'"), evaluatedWith: counter)
+        wait(for: [turned], timeout: 45)
+        settle(1)
+        shot("30-suivi-page-tournee")
+        app.buttons["fin-suivi"].tap(); settle()
+        XCTAssertFalse(app.buttons["fin-suivi"].exists)
+    }
+
+    func test09RibbonAndHalf() {
+        launch("-exemples")
+        openPrelude()
+        app.buttons["affichage"].tap(); settle(1)
+        app.buttons["mode-ribbon"].tap(); settle()
+        app.buttons["OK"].firstMatch.tap(); settle(3)
+        shot("31-ruban")
+        tapPage(0.95); settle(2)
+        shot("32-ruban-suite")
+        app.buttons["suivre"].tap(); settle(5)
+        shot("33-ruban-suivi")
+        app.buttons["fin-suivi"].tap(); settle()
+        app.buttons["affichage"].tap(); settle(1)
+        app.buttons["mode-half"].tap(); settle()
+        app.buttons["OK"].firstMatch.tap(); settle(2)
+        while !counter.label.hasPrefix("1 ") { app.typeKey(.leftArrow, modifierFlags: []); settle(0.6) }
+        app.typeKey(.rightArrow, modifierFlags: []); settle(2)
+        shot("34-demi-page-automatique")
+    }
+
+    func test10Practice() {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch("-exemples", "-travail")
+        settle(4)
+        let row = app.staticTexts["Mon travail"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15))
+        row.tap(); settle(2)
+        shot("35-mon-travail")
     }
 }

@@ -8,3 +8,5 @@ node_modules/
 *.ipa
 __pycache__/
 build-sf/
+PC/essais/volti/
+PC/essais/*.mscz

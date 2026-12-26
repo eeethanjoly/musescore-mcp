@@ -176,9 +176,9 @@ final class Library {
         saveLocalSoon()
     }
 
-    func addPractice(_ seconds: Double, to score: UUID) {
+    func addPractice(_ seconds: Double, to score: UUID, on date: Date = Date()) {
         guard seconds >= 5 else { return }
-        local[score, default: LocalScoreState()].practice[Self.day(Date()), default: 0] += seconds
+        local[score, default: LocalScoreState()].practice[Self.day(date), default: 0] += seconds
         saveLocalSoon()
     }
 

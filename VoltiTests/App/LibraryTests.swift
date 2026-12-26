@@ -196,6 +196,100 @@ struct ReaderTests {
         #expect(reader.position.page == 3 && reader.returnPage == nil)
     }
 
+    func example(_ app: AppModel, _ name: String) async throws -> (id: UUID, url: URL) {
+        let url = try #require(Bundle.main.url(forResource: "Exemple - \(name)", withExtension: "volti"))
+        return (try #require(try await Importer(library: app.library).add(url)), url)
+    }
+
+    @Test("un paquet MuseScore arrive avec son et mesures, et se met à jour sans rien perdre") func package() async throws {
+        let app = try app(), importer = Importer(library: app.library)
+        let (id, url) = try await example(app, "Menuet en sol majeur")
+        let score = try #require(app.library.scores[id])
+        #expect(score.pages.count == 1 && score.timing?.boxes.count == 32 && score.timing?.events.count == 64, "32 mesures, toutes jouées deux fois")
+        #expect(score.audio.count == 1 && score.audio[0].isTimed && score.audio[0].duration > 95)
+        #expect(app.library.isAvailable(score) && app.library.blobs.contains(score.audio[0].file))
+        #expect(try await importer.take(url) == .known)
+        // Une autre version du même fichier MuseScore : ici, le PDF seul, refait.
+        app.library.update(id) { $0.title = "Mon menuet"; $0.rating = 5 }
+        app.library.save(LayerContent(stamps: [Stamp(kind: .text("doigté"), x: 10, y: 10, size: 12)]), score: id, page: score.pages[0].id, layer: score.layers[0].id)
+        let folder = try Fixture.folder(), note = folder.appendingPathComponent("partition.json"), next = folder.appendingPathComponent("Menuet.volti")
+        try Data(#"{"id":"\#(id.uuidString.lowercased())","title":"Menuet","composer":""}"#.utf8).write(to: note)
+        try Tar.write(entries: [("partition.json", note), ("partition.pdf", try Fixture.pdf(pages: 2))], to: next)
+        #expect(try await importer.take(next) == .updated(id))
+        let new = try #require(app.library.scores[id])
+        #expect(new.title == "Mon menuet" && new.rating == 5 && new.pages.count == 2 && new.timing == nil && new.audio.isEmpty)
+        #expect(new.pages[0].id == score.pages[0].id && app.library.hasAnnotations(id))
+        #expect(app.library.scores.count == 1)
+    }
+
+    @Test("un PDF déjà importé reçoit le suivi au lieu d'un doublon") func upgrade() async throws {
+        let app = try app(), importer = Importer(library: app.library), folder = try Fixture.folder()
+        let url = try #require(Bundle.main.url(forResource: "Exemple - Hymne à la joie", withExtension: "volti"))
+        _ = try Tar.extract(url, to: folder)
+        let id = try #require(try await importer.add(folder.appendingPathComponent("partition.pdf"), name: "Hymne.pdf"))
+        #expect(app.library.scores[id]?.timing == nil)
+        #expect(try await importer.take(url) == .updated(id))
+        #expect(app.library.scores.count == 1 && app.library.scores[id]?.timing != nil)
+        let broken = folder.appendingPathComponent("cassé.volti")
+        try Data("rien".utf8).write(to: broken)
+        #expect(await importer.add([broken]).problems.count == 1)
+    }
+
+    @Test("les pages suivent la musique, reprises et ralenti compris", arguments: [LayoutMode.single, .half]) func follow(layout: LayoutMode) async throws {
+        let app = try app()
+        app.preferences.value.portrait = layout
+        let (id, _) = try await example(app, "Prélude en do majeur")
+        app.open(try #require(app.library.scores[id]))
+        let reader = try #require(app.reader), timing = try #require(reader.score?.timing), track = try #require(reader.timedTrack)
+        #expect(!reader.isFollowing)
+        app.player.load(track, score: id, url: app.library.blobs.url(track.file))
+        #expect(reader.isFollowing && app.player.failure == nil)
+        var seen: [Int] = [0], halves = 0
+        for t in stride(from: 0, to: timing.end, by: 0.5) {
+            reader.follow(t)
+            if reader.position.page != seen.last { seen.append(reader.position.page) }
+            if reader.position.half { halves += 1 }
+            let event = try #require(timing.event(at: t))
+            let page = timing.boxes[timing.events[event].box].page
+            #expect(page == reader.position.page || (reader.position.half && page == reader.position.page + 1), "la mesure jouée est toujours visible")
+        }
+        #expect(seen == [0, 1, 2])
+        #expect((halves > 0) == (layout == .half))
+        // On revient en arrière dans la musique : la page revient aussi.
+        reader.follow(1)
+        #expect(reader.position.page == 0)
+        // Tourner à la main ne nous fait pas ramener de force à chaque instant.
+        reader.turn(1); reader.turn(1)
+        let here = reader.position
+        reader.follow(1.2)
+        #expect(reader.position == here)
+        reader.stopFollow()
+        #expect(!reader.isFollowing)
+        app.reader?.close()
+    }
+
+    @Test("le ruban met tous les systèmes bout à bout, portées alignées") func ribbon() async throws {
+        let app = try app()
+        let (id, _) = try await example(app, "Prélude en do majeur")
+        let score = try #require(app.library.scores[id]), document = try #require(ScoreDocument(url: app.library.blobs.url(score.file)))
+        var displays: [PageDisplay] = [], systems = 0
+        for page in score.pages {
+            let bands = await document.systems(of: page)
+            systems += bands.count
+            displays.append(PageDisplay(page: page, size: document.size(of: page), crop: nil, paper: .white, layers: [], active: nil, links: [], inkRevision: 0, bands: bands))
+        }
+        let slices = RibbonStage.layout(displays, width: 820, height: 1180)
+        #expect(slices.count == systems && systems > 8)
+        #expect(zip(slices, slices.dropFirst()).allSatisfy { $0.frame.maxX < $1.frame.minX })
+        #expect(slices.allSatisfy { $0.frame.minY >= 0 && $0.frame.maxY <= 1180 && $0.frame.width > 820 })
+        let staves = zip(slices, displays.flatMap { d in d.bands.map { (d, $0) } }).map { s, b in s.frame.minY + CGFloat((b.1.staffTop - b.1.top) / (b.1.bottom - b.1.top)) * s.frame.height }
+        #expect((staves.max()! - staves.min()!) < 2, "l'œil n'a pas à monter ni descendre")
+        // Sans systèmes trouvés, la page entière reste lisible.
+        for i in displays.indices { displays[i].bands = [] }
+        let whole = RibbonStage.layout(displays, width: 820, height: 1180)
+        #expect(whole.count == 3 && whole.allSatisfy { $0.frame.height <= 1180 * 0.9 + 1 })
+    }
+
     /// Une page affichée, stylet prêt, avec un trait déjà enregistré.
     func writing(_ app: AppModel) async throws -> (view: PageView, desk: InkDesk, page: UUID, layer: UUID, display: PageDisplay) {
         let s = try await add(app, pages: 1, name: "Écrire.pdf")

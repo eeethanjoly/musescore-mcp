@@ -29,6 +29,14 @@ struct TestLaunch {
                                    entries: scores.map { SetlistEntry(score: $0.id) })
                 list.entries.insert(SetlistEntry(score: nil, note: "Saluer, régler le tabouret"), at: min(1, list.entries.count))
                 app.library.save(list)
+                if arguments.contains("-travail") {
+                    for (i, s) in scores.enumerated() {
+                        for (day, minutes) in [(0, 6.0), (1, 9), (2, 4), (3, 12), (5, 7), (6, 10)] {
+                            let date = Calendar.current.date(byAdding: .day, value: -day, to: Date()) ?? Date()
+                            app.library.addPractice(minutes * 60 / Double(i + 1), to: s.id, on: date)
+                        }
+                    }
+                }
             }
         }
         return app

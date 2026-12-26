@@ -166,9 +166,23 @@ struct RenderingTests {
 
     @Test("les exemples fournis s'ouvrent et ont des marges à rogner", arguments: ["Prélude en do majeur", "Menuet en sol majeur", "Hymne à la joie"])
     func examples(name: String) async throws {
-        let url = try #require(Bundle.main.url(forResource: "Exemple - \(name)", withExtension: "pdf"))
-        let document = try #require(ScoreDocument(url: url))
+        let package = try #require(Bundle.main.url(forResource: "Exemple - \(name)", withExtension: "volti"))
+        let folder = try Fixture.folder()
+        #expect(try Tar.extract(package, to: folder) == ["partition.json", "partition.pdf", "mesures.mpos", "audio.mp3"])
+        let document = try #require(ScoreDocument(url: folder.appendingPathComponent("partition.pdf")))
         #expect(document.pageCount == (name.hasPrefix("Prélude") ? 3 : 1))
+        // Chaque mesure annoncée par MuseScore tombe dans un des systèmes trouvés sur l'image : les deux méthodes se confirment.
+        let pages = Score.originalPages(for: UUID(), count: document.pageCount)
+        let timing = try #require(ScoreTiming(mpos: String(contentsOf: folder.appendingPathComponent("mesures.mpos"), encoding: .utf8),
+                                              pages: pages.map { let s = document.size(of: $0); return .init(width: s.width, height: s.height) }))
+        for (i, page) in pages.enumerated() {
+            let bands = await document.systems(of: page)
+            let boxes = timing.boxes.filter { $0.page == i }
+            #expect(!boxes.isEmpty && !bands.isEmpty)
+            for box in boxes {
+                #expect(bands.contains { abs($0.staffTop - box.rect.y) < 0.006 && abs($0.staffBottom - box.rect.y - box.rect.height) < 0.006 }, "page \(i + 1), mesure à \(box.rect.y)")
+            }
+        }
         #expect(await document.commonInkBounds(of: Score.originalPages(for: UUID(), count: document.pageCount)) != nil)
     }
 

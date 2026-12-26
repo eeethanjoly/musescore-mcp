@@ -1,1 +1,2 @@
 ipad=iPad Air 11
+tests=JourneyTests/test02ReadAndTurn JourneyTests/test08FollowMusic JourneyTests/test09RibbonAndHalf JourneyTests/test10Practice
