@@ -11,12 +11,28 @@ struct StageState: Equatable {
     var pencilWrites: Bool
     var tapZone: Double
     var tool: SavedTool
+    /// Zone de lecture, pour placer la coupure de la demi-page.
+    var area = CGSize.zero
 
     func content(at p: ReadingPosition) -> SpreadContent? {
         let indices = flow.visiblePages(at: p).filter(displays.indices.contains)
         guard let first = indices.first else { return nil }
         let halved = flow.mode == .half && flow.normalized(p).half && indices.count == 2
-        return SpreadContent(displays: indices.map { displays[$0] }, split: halved ? (displays[first].page.split ?? 0.5) : nil)
+        return SpreadContent(displays: indices.map { displays[$0] }, split: halved ? split(first) : nil)
+    }
+
+    /// Réglée à la main, ou placée entre deux systèmes.
+    func split(_ page: Int) -> Double {
+        if let chosen = displays[page].page.split { return chosen }
+        guard displays.indices.contains(page + 1), area.width > 1, area.height > 1 else { return 0.5 }
+        func onScreen(_ d: PageDisplay) -> [ClosedRange<Double>] {
+            let g = PageGeometry(page: .init(width: d.size.width, height: d.size.height), crop: d.crop, area: .init(width: area.width, height: area.height))
+            let top = (area.height - g.visible.height) / 2 + g.pageOrigin.y
+            func y(_ v: Double) -> Double { (top + v * g.fullSize.height) / area.height }
+            // Entre la portée et la coupure : les notes hautes et les nuances comptent aussi.
+            return d.bands.map { y(($0.top + $0.staffTop) / 2)...y(($0.bottom + $0.staffBottom) / 2) }
+        }
+        return HalfCut.best(current: onScreen(displays[page]), next: onScreen(displays[page + 1]))
     }
 }
 
@@ -31,12 +47,24 @@ protocol StageDelegate: AnyObject {
     func keyPressed(_ code: Int) -> Bool
     func pencilDoubleTapped()
     func annotate(pageAt index: Int)
+    /// Appui long sur la page : jouer à partir de cette mesure.
+    func held(page: UUID, at position: CGPoint)
 }
 
 @MainActor
 protocol Stage: AnyObject {
     func apply(_ state: StageState, direction: Int)
     func flush()
+    /// Montre la mesure en cours (`nil` = rien à montrer).
+    func light(_ mark: FollowMark?)
+}
+
+/// Les scènes sans tourne : on y glisse d'un bout à l'autre.
+@MainActor
+protocol RollingStage: Stage {
+    var onPage: (Int) -> Void { get set }
+    var autoScroll: Double { get set }
+    func step(_ direction: Int) -> Bool
 }
 
 /// Les modes à pages : une page, deux pages, demi-page.
@@ -80,6 +108,11 @@ final class PagedStage: PedalController, Stage, UIGestureRecognizerDelegate, UIP
         pan.maximumNumberOfTouches = 1
         pan.delegate = self
         view.addGestureRecognizer(pan)
+        let hold = UILongPressGestureRecognizer(target: self, action: #selector(held))
+        hold.allowedTouchTypes = fingers
+        hold.delegate = self
+        view.addGestureRecognizer(hold)
+        tap.require(toFail: hold)
         let pencil = UIPencilInteraction()
         pencil.delegate = self
         view.addInteraction(pencil)
@@ -243,6 +276,7 @@ final class PagedStage: PedalController, Stage, UIGestureRecognizerDelegate, UIP
     }
 
     func flush() { current?.flush() }
+    func light(_ mark: FollowMark?) { current?.light(mark) }
 
     // MARK: Doigts
 
@@ -255,6 +289,11 @@ final class PagedStage: PedalController, Stage, UIGestureRecognizerDelegate, UIP
         if x < state.tapZone { if delegate?.turn(-1) == false { bump(1) } }
         else if x > 1 - state.tapZone { if delegate?.turn(1) == false { bump(-1) } }
         else { delegate?.toggleChrome() }
+    }
+
+    @objc private func held(_ g: UILongPressGestureRecognizer) {
+        guard g.state == .began, let current, let place = current.place(at: g.location(in: current)) else { return }
+        delegate?.held(page: place.page, at: place.position)
     }
 
     @objc private func panned(_ g: UIPanGestureRecognizer) {

@@ -28,7 +28,7 @@ struct DisplayPanel: View {
                     }
                 }
                 if reader.layout == .double { Toggle("Première page seule", isOn: $preferences.value.coverAlone) }
-                if reader.layout == .scroll {
+                if reader.layout.isRolling {
                     HStack {
                         Text("Défilement automatique")
                         Slider(value: $preferences.value.scrollSpeed, in: 6...120) { Text("Vitesse") }.labelsHidden()
@@ -51,7 +51,10 @@ struct DisplayPanel: View {
                 if reader.layout == .half, let page = current {
                     HStack {
                         Text("Coupure")
-                        Slider(value: Binding(get: { page.split ?? 0.5 }, set: { v in split(v, page: page.id) }), in: 0.2...0.8) { Text("Hauteur de la coupure") }.labelsHidden()
+                        Slider(value: Binding(get: { page.split ?? reader.stageState?.split(reader.position.page) ?? 0.5 }, set: { v in split(v, page: page.id) }), in: 0.2...0.8) { Text("Hauteur de la coupure") }.labelsHidden()
+                    }
+                    if page.split != nil {
+                        Button("Placer la coupure entre deux systèmes", systemImage: "wand.and.stars") { split(nil, page: page.id) }
                     }
                 }
             } header: { Text("Cadrage") }
@@ -97,6 +100,7 @@ extension LayoutMode {
         case .half: "Demi-page"
         case .double: "Deux pages"
         case .scroll: "Défilement"
+        case .ribbon: "Ruban"
         }
     }
 }
@@ -122,6 +126,10 @@ private struct LayoutIcon: View {
                 page(CGRect(x: (size.width - w) / 2, y: 0, width: w, height: h * 0.26), pale)
                 page(CGRect(x: (size.width - w) / 2, y: h * 0.32, width: w, height: h * 0.42), blue)
                 page(CGRect(x: (size.width - w) / 2, y: h * 0.8, width: w, height: h * 0.2), pale)
+            case .ribbon:
+                page(CGRect(x: 0, y: h * 0.32, width: size.width * 0.14, height: h * 0.36), pale)
+                page(CGRect(x: size.width * 0.19, y: h * 0.32, width: size.width * 0.62, height: h * 0.36), blue)
+                page(CGRect(x: size.width * 0.86, y: h * 0.32, width: size.width * 0.14, height: h * 0.36), pale)
             }
         }
         .accessibilityHidden(true)

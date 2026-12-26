@@ -98,6 +98,8 @@ final class Library {
         copy.audio = original.audio
         copy.beat = original.beat
         copy.duration = original.duration
+        copy.timing = original.timing
+        copy.kit = original.kit
         for page in copy.pages {
             for layer in copy.layers {
                 if let data = store.read(RecordID.ink(score: id, page: page.id, layer: layer.id)) {
@@ -178,6 +180,10 @@ final class Library {
         guard seconds >= 5 else { return }
         local[score, default: LocalScoreState()].practice[Self.day(Date()), default: 0] += seconds
         saveLocalSoon()
+    }
+
+    func practice(days: Int) -> PracticeSummary {
+        PracticeSummary(practice: local.mapValues(\.practice).filter { scores[$0.key] != nil }, today: Date(), length: days)
     }
 
     static func day(_ date: Date) -> String {
@@ -266,7 +272,7 @@ final class Library {
     /// Supprime les fichiers qu'aucune partition n'utilise plus.
     func purgeUnusedFiles() {
         var used = Set<String>()
-        for s in scores.values { for ref in [s.file] + s.audio.map(\.file) { used.insert("\(ref.hash).\(ref.ext)") } }
+        for s in scores.values { for ref in [s.file] + s.audio.map(\.file) + (s.kit.map { [$0] } ?? []) { used.insert("\(ref.hash).\(ref.ext)") } }
         let directory = blobs.directory
         Task.detached(priority: .utility) {
             let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []

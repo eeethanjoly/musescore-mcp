@@ -172,20 +172,23 @@ async function acceptChanges(request, env, lib) {
 /// Dépose une partition, ou remplace seulement son PDF si elle existe déjà :
 /// titre, annotations, signets et réglages faits sur l'iPad ne bougent pas.
 async function putScore(request, env, lib, id) {
-  const { title, composer, file } = await body(request);
-  if (!file || !HASH.test(file.hash) || !/^[a-z0-9]{1,8}$/.test(file.ext) || !(file.size > 0)) throw new Refusal(400, "Fichier invalide.");
-  if ((await missing(env, lib, [file.hash])).length) throw new Refusal(409, "Envoie d'abord le fichier.");
+  const { title, composer, file, kit } = await body(request);
+  const valid = (f) => f && HASH.test(f.hash) && /^[a-z0-9]{1,8}$/.test(f.ext) && f.size > 0;
+  if (!valid(file) || (kit && !valid(kit))) throw new Refusal(400, "Fichier invalide.");
+  if ((await missing(env, lib, kit ? [file.hash, kit.hash] : [file.hash])).length) throw new Refusal(409, "Envoie d'abord le fichier.");
   const key = `score/${id}`;
   for (let attempt = 0; attempt < 5; attempt++) {
     const row = await env.DB.prepare("SELECT seq, body FROM records WHERE lib = ?1 AND id = ?2").bind(lib, key).first();
     let score, state;
     if (row?.body) {
       score = JSON.parse(row.body);
-      if (score.file?.hash === file.hash) return json({ state: "identique" });
+      if (score.file?.hash === file.hash && !kit) return json({ state: "identique" });
       score.file = file;
+      // Le paquet (son et mesures) est déballé par l'iPad à l'ouverture.
+      if (kit) score.kit = kit;
       state = "remplacee";
     } else {
-      score = { id, title: String(title ?? "Sans titre").slice(0, 300), composer: String(composer ?? "").slice(0, 200), addedAt: Date.now(), file };
+      score = { id, title: String(title ?? "Sans titre").slice(0, 300), composer: String(composer ?? "").slice(0, 200), addedAt: Date.now(), file, ...(kit && { kit }) };
       state = "ajoutee";
     }
     const done = await env.DB.prepare(WRITE).bind(lib, key, JSON.stringify(score), row?.seq ?? 0).all();

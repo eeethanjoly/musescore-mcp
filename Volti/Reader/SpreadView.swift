@@ -106,6 +106,14 @@ final class SpreadView: UIView, UIScrollViewDelegate {
         }
     }
 
+    func light(_ mark: FollowMark?) { pages.forEach { $0.light(mark) } }
+
+    /// Page et position touchées. En demi-page, le haut appartient à la page suivante.
+    func place(at point: CGPoint) -> (page: UUID, position: CGPoint)? {
+        guard let i = pageIndex(at: point), let id = pages[i].display?.page.id, let p = pages[i].position(at: convert(point, to: pages[i])) else { return nil }
+        return (id, p)
+    }
+
     func attachCanvases() { if !isZoomed { pages.forEach { $0.attachCanvas() } } }
     func flush() { pages.forEach { $0.flush() } }
 

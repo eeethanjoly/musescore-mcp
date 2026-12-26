@@ -35,6 +35,8 @@ final class ReaderModel: Identifiable, StageDelegate {
     private(set) var position = ReadingPosition(page: 0)
     private(set) var viewport = CGSize(width: 1024, height: 1366)
     private(set) var autoCrop: CropRect?
+    /// Systèmes trouvés, page par page.
+    private(set) var bands: [UUID: [SystemBand]] = [:]
     /// Page quittée par un renvoi, pour pouvoir y revenir.
     private(set) var returnPage: UUID?
 
@@ -42,10 +44,15 @@ final class ReaderModel: Identifiable, StageDelegate {
     var mode: Mode = .reading
     var panel: ReaderPanel?
     var isLocked = false
-    var autoScroll = false { didSet { scrollStage?.autoScroll = autoScroll ? app.preferences.value.scrollSpeed : 0 } }
+    var autoScroll = false { didSet { rolling?.autoScroll = autoScroll ? app.preferences.value.scrollSpeed : 0 } }
 
     @ObservationIgnored private weak var stage: (any Stage)?
-    @ObservationIgnored private weak var scrollStage: ScrollStage?
+    @ObservationIgnored private weak var rolling: (any RollingStage)?
+    @ObservationIgnored private var bandsTask: Task<Void, Never>?
+    /// Dernière page demandée par le suivi : si l'on tourne à la main, il ne nous ramène pas de force.
+    @ObservationIgnored private var followed: ReadingPosition?
+    @ObservationIgnored private var lit: FollowMark?
+    @ObservationIgnored private var lastComing: Int?
     @ObservationIgnored private var openedAt: Date?
     @ObservationIgnored private var cropTask: Task<Void, Never>?
 
@@ -76,6 +83,9 @@ final class ReaderModel: Identifiable, StageDelegate {
         closeCurrent()
         returnPage = nil
         autoCrop = nil
+        bands = [:]
+        followed = nil
+        lit = nil
         guard let item, let scoreID = item.score else {
             images = nil; desk = nil; pages = []; loading = .ready
             return
@@ -112,13 +122,29 @@ final class ReaderModel: Identifiable, StageDelegate {
         app.library.markOpened(scoreID)
         if let beat = app.library.scores[scoreID]?.beat, !app.metronome.isRunning { app.metronome.beat = beat }
         computeCrop()
+        findSystems()
+        if let kit = score.kit { unpack(kit, of: scoreID) }
     }
 
     private func closeCurrent() {
         stage?.flush()
         cropTask?.cancel()
+        bandsTask?.cancel()
+        bankPractice()
+        if app.player.score != nil, app.player.score == item?.score { app.player.unload() }
+    }
+
+    private func bankPractice() {
         if let openedAt, let id = item?.score { app.library.addPractice(Date().timeIntervalSince(openedAt), to: id) }
         openedAt = nil
+    }
+
+    /// Le son et le suivi envoyés depuis le PC arrivent après la partition.
+    private func unpack(_ kit: FileRef, of score: UUID) {
+        Task {
+            try? await app.sync.fetch(kit)
+            try? await Importer(library: app.library).openKit(of: score)
+        }
     }
 
     func close() {
@@ -131,8 +157,12 @@ final class ReaderModel: Identifiable, StageDelegate {
     /// À appeler quand l'app passe en arrière-plan : rien ne doit rester en mémoire seulement.
     func persist() {
         stage?.flush()
+        bankPractice()
         app.library.saveLocalNow()
     }
+
+    /// De retour au premier plan : le temps de travail reprend, sans compter l'absence.
+    func resume() { if openedAt == nil, item?.score != nil, images != nil { openedAt = Date() } }
 
     private func download(_ score: Score, start: StartPoint) {
         Task {
@@ -169,6 +199,22 @@ final class ReaderModel: Identifiable, StageDelegate {
         }
     }
 
+    /// Analyse les pages, en commençant par celle qu'on lit.
+    private func findSystems() {
+        guard let document = images?.document, pages.count <= 600 else { return }
+        let here = position.page
+        let order = pages.indices.sorted { abs($0 - here) < abs($1 - here) }.map { pages[$0] }
+        bandsTask = Task { [weak self] in
+            var found: [UUID: [SystemBand]] = [:]
+            for (i, page) in order.enumerated() {
+                found[page.id] = await document.systems(of: page)
+                guard !Task.isCancelled else { return }
+                // Les pages proches tout de suite, le reste d'un seul coup.
+                if i == min(3, order.count - 1) || i == order.count - 1 { self?.bands = found }
+            }
+        }
+    }
+
     // MARK: Mise en page
 
     var isLandscape: Bool { viewport.width > viewport.height }
@@ -182,7 +228,7 @@ final class ReaderModel: Identifiable, StageDelegate {
 
     func setLayout(_ mode: LayoutMode) {
         if isLandscape { app.preferences.value.landscape = mode } else { app.preferences.value.portrait = mode }
-        if mode != .scroll { autoScroll = false }
+        if !mode.isRolling { autoScroll = false }
         position = flow.normalized(position)
     }
 
@@ -196,10 +242,10 @@ final class ReaderModel: Identifiable, StageDelegate {
         let displays = pages.map { page in
             PageDisplay(page: page, size: images.document.size(of: page), crop: crop(for: page), paper: p.paper, layers: visible,
                         active: p.pencilWrites ? visible.last : nil,
-                        links: p.showsLinks ? marks(on: page, of: score) : [], inkRevision: revision)
+                        links: p.showsLinks ? marks(on: page, of: score) : [], inkRevision: revision, bands: bands[page.id] ?? [])
         }
         return StageState(displays: displays, flow: flow, position: position, paper: p.paper, animate: p.animateTurns,
-                          pencilWrites: p.pencilWrites, tapZone: p.tapZone, tool: p.tool)
+                          pencilWrites: p.pencilWrites, tapZone: p.tapZone, tool: p.tool, area: viewport)
     }
 
     private func marks(on page: PageRef, of score: Score) -> [LinkMark] {
@@ -211,9 +257,10 @@ final class ReaderModel: Identifiable, StageDelegate {
 
     func attach(_ stage: any Stage) {
         self.stage = stage
-        scrollStage = stage as? ScrollStage
-        scrollStage?.onPage = { [weak self] in self?.scrolled(to: $0) }
+        rolling = stage as? any RollingStage
+        rolling?.onPage = { [weak self] in self?.scrolled(to: $0) }
         push(direction: 0)
+        if lit != nil { stage.light(lit) }
     }
 
     /// Envoie l'état à l'écran sans attendre le prochain passage de SwiftUI.
@@ -227,8 +274,8 @@ final class ReaderModel: Identifiable, StageDelegate {
     @discardableResult
     func turn(_ direction: Int) -> Bool {
         if direction == 0 { autoScroll = false; return false }
-        if layout == .scroll, let scrollStage {
-            if scrollStage.step(direction) { return true }
+        if layout.isRolling, let rolling {
+            if rolling.step(direction) { return true }
         } else if let next = direction > 0 ? flow.next(after: position) : flow.previous(before: position) {
             move(to: next, direction: direction)
             return true
@@ -283,6 +330,87 @@ final class ReaderModel: Identifiable, StageDelegate {
         go(toPageID: page)
     }
 
+    // MARK: Suivre la musique
+
+    /// L'enregistrement calé sur les mesures, s'il y en a un.
+    var timedTrack: AudioTrack? { score.flatMap { s in s.timing == nil ? nil : s.audio.first(where: \.isTimed) } }
+    var isFollowing: Bool { timedTrack != nil && app.player.track?.id == timedTrack?.id && app.player.score == score?.id }
+
+    func toggleFollow() {
+        guard let score, let track = timedTrack else { return }
+        if isFollowing { app.player.toggle(); return }
+        guard app.library.blobs.contains(track.file) else {
+            app.say("Le son de cette partition n'est pas encore sur cet appareil.")
+            app.sync.syncNow()
+            return
+        }
+        autoScroll = false
+        app.player.load(track, score: score.id, url: app.library.blobs.url(track.file))
+        followed = nil
+        // On part de la page ouverte, pas forcément du début.
+        if let timing = score.timing, pages.indices.contains(position.page), let source = pages[position.page].source, position.page > 0,
+           let first = timing.boxes.firstIndex(where: { $0.page == source }), let t = timing.time(of: first, near: 0) { app.player.seek(to: t) }
+        app.player.play()
+        if let failure = app.player.failure { app.say(failure, tone: .problem) }
+    }
+
+    func stopFollow() {
+        app.player.unload()
+        lit = nil
+        followed = nil
+        stage?.light(nil)
+    }
+
+    /// Appelé par le lecteur audio : éclaire la mesure, et tourne juste avant d'en avoir besoin.
+    func follow(_ time: Double) {
+        guard mode == .reading, isFollowing, let timing = score?.timing, let now = timing.event(at: time) else { return }
+        func index(_ event: Int) -> Int? { pages.firstIndex { $0.source == timing.boxes[timing.events[event].box].page && $0.rotation == 0 } }
+        // La page suivante arrive un peu avant : au plus une demi-seconde, au plus un tiers de mesure.
+        let span = timing.span(of: now), rate = max(app.player.rate, 0.1)
+        let lead = min(0.5 * rate, (span.upperBound - span.lowerBound) * 0.34)
+        let coming = app.player.isPlaying ? (timing.event(at: time + lead) ?? now) : now
+        if coming != lastComing || followed == nil, let page = index(coming), !layout.isRolling {
+            lastComing = coming
+            let rect = timing.boxes[timing.events[coming].box].rect
+            let target = place(for: rect, on: page)
+            if target != followed {
+                followed = target
+                if target != position { move(to: target, direction: target.page > position.page || (target.page == position.page && target.half) ? 1 : -1) }
+            }
+        }
+        guard let page = index(now) else { return }
+        lit = FollowMark(page: pages[page].id, rect: timing.boxes[timing.events[now].box].rect, progress: timing.progress(at: time, in: now))
+        stage?.light(lit)
+    }
+
+    /// Position qui montre cette mesure. En demi-page, la suite se découvre dès qu'on passe sous la coupure.
+    private func place(for rect: CropRect, on page: Int) -> ReadingPosition {
+        guard layout == .half, page + 1 < pages.count, let state = stageState else { return flow.normalized(ReadingPosition(page: page)) }
+        let d = state.displays[page]
+        let g = PageGeometry(page: .init(width: d.size.width, height: d.size.height), crop: d.crop, area: .init(width: viewport.width, height: viewport.height))
+        let top = (viewport.height - g.visible.height) / 2 + g.pageOrigin.y
+        let middle = (top + (rect.y + rect.height / 2) * g.fullSize.height) / max(viewport.height, 1)
+        return ReadingPosition(page: page, half: middle > state.split(page))
+    }
+
+    func held(page: UUID, at p: CGPoint) {
+        guard let timing = score?.timing, timedTrack != nil, let source = pages.first(where: { $0.id == page })?.source,
+              let box = timing.box(page: source, x: p.x, y: p.y), let t = timing.time(of: box, near: app.player.time) else { return }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        if !isFollowing { toggleFollow() }
+        app.player.loop = nil
+        app.player.seek(to: t)
+        if !app.player.isPlaying { app.player.play() }
+    }
+
+    /// Répète la ligne en cours, ou reprend la lecture normale.
+    func toggleLineLoop() {
+        guard isFollowing, let timing = score?.timing else { return }
+        if app.player.loop != nil { app.player.loop = nil; return }
+        guard let now = timing.event(at: app.player.time) else { return }
+        app.player.loop = timing.line(around: now)
+    }
+
     // MARK: Événements de la scène
 
     func toggleChrome() {
@@ -313,7 +441,7 @@ final class ReaderModel: Identifiable, StageDelegate {
         case .previousPiece: go(toItem: itemIndex - 1)
         case .firstPage: go(toPage: 0)
         case .metronome: app.metronome.toggle()
-        case .playPause: app.player.toggle()
+        case .playPause: if timedTrack != nil, app.player.track == nil { toggleFollow() } else { app.player.toggle() }
         case .controls: toggleChrome()
         }
     }

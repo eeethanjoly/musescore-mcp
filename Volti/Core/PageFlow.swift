@@ -2,7 +2,10 @@ import Foundation
 
 /// Façon d'afficher les pages.
 enum LayoutMode: String, Codable, CaseIterable, Sendable {
-    case single, half, double, scroll
+    case single, half, double, scroll, ribbon
+
+    /// Les pages se suivent sans tourne.
+    var isRolling: Bool { self == .scroll || self == .ribbon }
 }
 
 /// Où l'on se trouve dans la partition. `half` n'a de sens qu'en mode demi-page :
@@ -29,7 +32,7 @@ struct PageFlow: Equatable, Sendable {
         guard count > 0 else { return ReadingPosition(page: 0) }
         let page = min(max(p.page, 0), count - 1)
         switch mode {
-        case .single, .scroll:
+        case .single, .scroll, .ribbon:
             return ReadingPosition(page: page)
         case .half:
             return ReadingPosition(page: page, half: p.half && page + 1 < count)
@@ -42,7 +45,7 @@ struct PageFlow: Equatable, Sendable {
         let p = normalized(p)
         guard count > 0 else { return [] }
         switch mode {
-        case .single, .scroll:
+        case .single, .scroll, .ribbon:
             return [p.page]
         case .half:
             return p.half ? [p.page, p.page + 1] : [p.page]
@@ -56,7 +59,7 @@ struct PageFlow: Equatable, Sendable {
         let p = normalized(p)
         guard count > 0 else { return nil }
         switch mode {
-        case .single, .scroll:
+        case .single, .scroll, .ribbon:
             return p.page + 1 < count ? ReadingPosition(page: p.page + 1) : nil
         case .half:
             guard p.page + 1 < count else { return nil }
@@ -71,7 +74,7 @@ struct PageFlow: Equatable, Sendable {
         let p = normalized(p)
         guard count > 0 else { return nil }
         switch mode {
-        case .single, .scroll:
+        case .single, .scroll, .ribbon:
             return p.page > 0 ? ReadingPosition(page: p.page - 1) : nil
         case .half:
             // En arrière, on revient directement à une page entière : c'est ce qu'on veut pour une reprise.

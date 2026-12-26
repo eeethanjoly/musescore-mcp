@@ -35,6 +35,7 @@ final class AppModel {
         library.onFailure = { [weak self] in self?.say($0, tone: .problem) }
         sync.onChange = { [weak self] in self?.remoteChanged($0) }
         player.onTurn = { [weak self] in self?.reader?.go(toPageID: $0) }
+        player.onTime = { [weak self] in self?.reader?.follow($0) }
         faces.onTurn = { [weak self] in self?.reader?.turn($0 == .next ? 1 : -1) }
     }
 
@@ -95,7 +96,7 @@ final class AppModel {
     func collectInbox() async {
         let fm = FileManager.default
         let documents = fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let known: Set<String> = ["pdf", "jpg", "jpeg", "png", "heic"]
+        let known: Set<String> = ["volti", "pdf", "jpg", "jpeg", "png", "heic"]
         var files: [URL] = []
         for folder in [documents, documents.appendingPathComponent("Inbox")] {
             files += ((try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter { known.contains($0.pathExtension.lowercased()) }
@@ -105,19 +106,23 @@ final class AppModel {
         var summary = ImportSummary()
         for file in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
             do {
-                if let id = try await importer.add(file) { summary.added.append(id) }
+                switch try await importer.take(file) {
+                case let .added(id): summary.added.append(id)
+                case let .updated(id): summary.updated.append(id)
+                case .known: break
+                }
                 try? fm.removeItem(at: file)
             } catch {
                 // On laisse le fichier en place : il n'est pas perdu.
                 summary.problems.append(error.localizedDescription)
             }
         }
-        if !summary.added.isEmpty || !summary.problems.isEmpty { say(summary.message, tone: summary.problems.isEmpty ? .success : .problem) }
+        if !summary.added.isEmpty || !summary.updated.isEmpty || !summary.problems.isEmpty { say(summary.message, tone: summary.problems.isEmpty ? .success : .problem) }
     }
 
     func addExamples() async {
         let urls = ["Exemple - Prélude en do majeur", "Exemple - Menuet en sol majeur", "Exemple - Hymne à la joie"].compactMap {
-            Bundle.main.url(forResource: $0, withExtension: "pdf")
+            Bundle.main.url(forResource: $0, withExtension: "volti") ?? Bundle.main.url(forResource: $0, withExtension: "pdf")
         }
         let details: [String: (String, String, String, Beat, [String])] = [
             "Exemple - Prélude en do majeur": ("Prélude en do majeur, BWV 846", "Johann Sebastian Bach", "Do majeur", Beat(bpm: 72, beatsPerBar: 4), ["piano"]),

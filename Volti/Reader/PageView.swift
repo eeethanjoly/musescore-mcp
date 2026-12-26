@@ -20,6 +20,8 @@ struct PageDisplay: Equatable {
     var active: UUID?
     var links: [LinkMark]
     var inkRevision: Int
+    /// Systèmes trouvés sur la page (vide tant qu'on ne l'a pas analysée).
+    var bands: [SystemBand] = []
 }
 
 /// Une page à l'écran : le PDF, l'encre des calques, le stylet, les renvois.
@@ -47,6 +49,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private let activeInk = UIImageView()
     private let detail = UIImageView()
     private var linkViews: [LinkView] = []
+    private lazy var glow = MeasureGlow()
     /// En écriture, la feuille ne porte que les nouveaux traits : les anciens restent dessinés par l'image, toujours complète.
     /// Pour gommer ou déplacer, elle porte tout le dessin et remplace l'image.
     private(set) var canvas: PKCanvasView?
@@ -326,6 +329,25 @@ final class PageView: UIView, PKCanvasViewDelegate {
         detail.image = nil
     }
 
+    // MARK: Suivi
+
+    /// Éclaire la mesure en cours, ou l'éteint.
+    func light(_ mark: FollowMark?) {
+        guard let mark, let g = geometry, mark.page == display?.page.id else {
+            if glow.superview != nil { glow.removeFromSuperview() }
+            return
+        }
+        if glow.superview == nil { full.insertSubview(glow, aboveSubview: raster) }
+        glow.place(frame(of: mark.rect, in: g), progress: mark.progress)
+    }
+
+    /// Position dans la page (0...1) d'un point de cette vue.
+    func position(at point: CGPoint) -> CGPoint? {
+        guard let g = geometry, sheet.frame.contains(point) else { return nil }
+        let p = convert(point, to: full)
+        return CGPoint(x: p.x / g.fullSize.width, y: p.y / g.fullSize.height)
+    }
+
     // MARK: Renvois
 
     private func rebuildLinks() {
@@ -341,6 +363,30 @@ final class PageView: UIView, PKCanvasViewDelegate {
     /// Le point (dans cette vue) tombe-t-il sur un renvoi ?
     func hasLink(at point: CGPoint) -> Bool {
         linkViews.contains { $0.frame.insetBy(dx: -6, dy: -6).contains(convert(point, to: full)) }
+    }
+}
+
+/// La mesure en cours : un fond bleu léger, et un trait qui avance avec la musique.
+final class MeasureGlow: UIView {
+    private let line = UIView()
+
+    init() {
+        super.init(frame: .zero)
+        isUserInteractionEnabled = false
+        isAccessibilityElement = false
+        backgroundColor = UIColor.crayonBleu.withAlphaComponent(0.16)
+        layer.cornerRadius = 6
+        line.backgroundColor = .crayonBleu
+        line.layer.cornerRadius = 1
+        addSubview(line)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func place(_ rect: CGRect, progress: Double) {
+        frame = rect.insetBy(dx: 0, dy: -max(6, rect.height * 0.08))
+        line.frame = CGRect(x: max(bounds.width * progress - 1, 0), y: 0, width: 2, height: bounds.height)
     }
 }
 

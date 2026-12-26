@@ -15,6 +15,10 @@ struct StageHost: UIViewControllerRepresentable {
             let s = ScrollStage(images: images, desk: desk)
             s.delegate = model
             controller = s
+        } else if state?.flow.mode == .ribbon {
+            let s = RibbonStage(images: images, desk: desk)
+            s.delegate = model
+            controller = s
         } else {
             let s = PagedStage(images: images, desk: desk)
             s.delegate = model

@@ -3,7 +3,7 @@ name: MuseScore
 on:
   push:
     branches: [volti]
-    paths: [".github/workflows/musescore.yml"]
+    paths: [".github/workflows/musescore.yml", "PC/Volti-MuseScore.ps1", "PC/essais/*.musicxml"]
 
 permissions:
   contents: write
@@ -21,22 +21,18 @@ jobs:
         run: |
           choco install musescore -y --no-progress | Select-Object -Last 5
           Get-ChildItem 'C:\Program Files\MuseScore*\bin\MuseScore*.exe' | ForEach-Object { "$($_.FullName) $($_.VersionInfo.FileVersion)" }
-      - name: Exporter
-        shell: pwsh
-        continue-on-error: true
+      - name: Passer le script du PC sur de vraies partitions
+        shell: powershell
         run: |
           $m = (Get-ChildItem 'C:\Program Files\MuseScore*\bin\MuseScore4.exe')[0].FullName
-          $d = 'PC\essais'
-          foreach ($e in 'mscz','pdf','mpos','spos','mp3','metajson') {
-            $src = if ($e -eq 'mscz') { "$d\suivi.musicxml" } else { "$d\suivi.mscz" }
-            $t = Get-Date
-            $p = Start-Process $m -ArgumentList '-o', "$d\suivi.$e", $src -PassThru -WindowStyle Hidden
-            $ok = $p.WaitForExit(240000); if (-not $ok) { $p.Kill() }
-            $f = Get-Item "$d\suivi.$e" -ErrorAction SilentlyContinue
-            "$e fini=$ok code=$($p.ExitCode) taille=$($f.Length) durée=$(((Get-Date)-$t).TotalSeconds)"
+          foreach ($x in Get-ChildItem 'PC\essais' -Filter *.musicxml) {
+            $c = Join-Path $env:RUNNER_TEMP 'x.musicxml'; $z = Join-Path $env:RUNNER_TEMP 'x.mscz'
+            Copy-Item -LiteralPath $x.FullName $c -Force; Remove-Item $z -ErrorAction SilentlyContinue
+            (Start-Process $m -ArgumentList '-o', $z, $c -PassThru -WindowStyle Hidden).WaitForExit(120000) | Out-Null
+            Copy-Item $z (Join-Path 'PC\essais' ($x.BaseName + '.mscz')) -Force
           }
-          Get-Content "$d\suivi.mpos" -TotalCount 12
-          Remove-Item "$d\suivi.spos" -ErrorAction SilentlyContinue
+          & .\PC\Volti-MuseScore.ps1 -Dossier PC\essais -Sortie PC\essais\volti -SansQuestion
+          Get-ChildItem PC\essais\volti | ForEach-Object { "$($_.Name) $($_.Length)"; tar.exe -tvf $_.FullName }
       - name: Publier
         shell: bash
         env: { GH_TOKEN: "${{ github.token }}" }

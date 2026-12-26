@@ -52,8 +52,11 @@ struct ComputerSheet: View {
         .onAppear {
             drop.onFile = { url, name in
                 do {
-                    guard try await Importer(library: app.library).add(url, name: name) != nil else { return "Déjà dans ta bibliothèque" }
-                    return "Reçu"
+                    return switch try await Importer(library: app.library).take(url, name: name) {
+                    case .added: "Reçu"
+                    case .updated: "Mis à jour, annotations gardées"
+                    case .known: "Déjà dans ta bibliothèque"
+                    }
                 } catch { return error.localizedDescription }
             }
             drop.start()

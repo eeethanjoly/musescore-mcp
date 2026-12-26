@@ -110,11 +110,19 @@ actor ScoreDocument {
 
     /// Cadre utile d'une page, pour le rognage automatique.
     func inkBounds(of page: PageRef) -> CropRect? {
+        grayscale(page, width: 320).flatMap { InkBounds.detect(pixels: $0.pixels, width: 320, height: $0.height) }
+    }
+
+    /// Les systèmes d'une page, de haut en bas.
+    func systems(of page: PageRef) -> [SystemBand] {
+        grayscale(page, width: SystemFinder.width).map { SystemFinder.detect(pixels: $0.pixels, width: SystemFinder.width, height: $0.height) } ?? []
+    }
+
+    private func grayscale(_ page: PageRef, width: Int) -> (pixels: [UInt8], height: Int)? {
         guard page.source != nil else { return nil }
         let full = size(of: page)
-        let width = 320
         let height = max(1, Int((CGFloat(width) * full.height / full.width).rounded()))
-        guard height < 4000 else { return nil }
+        guard height < width * 12 else { return nil }
         var pixels = [UInt8](repeating: 255, count: width * height)
         let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
             guard let c = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
@@ -128,7 +136,7 @@ actor ScoreDocument {
             draw(source: page.source, rotation: page.rotation, size: full, in: c)
             return true
         }
-        return drawn ? InkBounds.detect(pixels: pixels, width: width, height: height) : nil
+        return drawn ? (pixels, height) : nil
     }
 
     /// Même cadre pour toutes les pages : la musique garde sa taille d'une page à l'autre.

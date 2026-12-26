@@ -61,6 +61,8 @@ struct Preferences: Codable, Equatable, Sendable {
 
     var librarySort: LibrarySort = .title
     var libraryAsList = false
+    /// Minutes de travail visées par jour (0 = pas d'objectif).
+    var dailyGoal = 20
 
     /// Les pédales du commerce se font passer pour un clavier : flèches, page haut/bas, espace, retour.
     static let defaultPedal: [Int: PedalAction] = [
@@ -96,6 +98,7 @@ struct Preferences: Codable, Equatable, Sendable {
         tool = c.or(.tool, d.tool)
         librarySort = c.or(.librarySort, d.librarySort)
         libraryAsList = c.or(.libraryAsList, d.libraryAsList)
+        dailyGoal = min(max(c.or(.dailyGoal, d.dailyGoal), 0), 600)
     }
 }
 

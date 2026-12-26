@@ -211,7 +211,7 @@ actor SyncEngine {
 
     static func files(in body: Data?) -> [FileRef] {
         guard let body, let score = try? JSONDecoder.volti.decode(Score.self, from: body) else { return [] }
-        return [score.file] + score.audio.map(\.file)
+        return [score.file] + score.audio.map(\.file) + (score.kit.map { [$0] } ?? [])
     }
 
     // MARK: Très grosses fiches

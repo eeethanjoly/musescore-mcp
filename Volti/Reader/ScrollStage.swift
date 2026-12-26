@@ -3,7 +3,7 @@ import UIKit
 
 /// Le défilement continu : toutes les pages les unes sous les autres, à la largeur de l'écran.
 /// Une pédale avance de presque un écran, sans jamais sauter un système.
-final class ScrollStage: PedalController, Stage, UIScrollViewDelegate, UIGestureRecognizerDelegate, UIPencilInteractionDelegate {
+final class ScrollStage: PedalController, RollingStage, UIScrollViewDelegate, UIGestureRecognizerDelegate, UIPencilInteractionDelegate {
     weak var delegate: StageDelegate?
     /// Prévient le lecteur quand la page du haut change au doigt.
     var onPage: (Int) -> Void = { _ in }
@@ -20,6 +20,8 @@ final class ScrollStage: PedalController, Stage, UIScrollViewDelegate, UIGesture
     /// Position exacte du défilement automatique : UIScrollView arrondit la sienne au pixel, ce qui figerait les vitesses lentes.
     private var exactY: CGFloat?
     private var isProgrammatic = false
+    /// Ligne déjà amenée à l'écran par le suivi.
+    private var litLine: CGFloat?
 
     /// Défilement automatique, en points par seconde (0 = arrêté).
     var autoScroll: Double = 0 { didSet { updateAutoScroll() } }
@@ -47,6 +49,11 @@ final class ScrollStage: PedalController, Stage, UIScrollViewDelegate, UIGesture
         tap.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue), NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
         tap.delegate = self
         view.addGestureRecognizer(tap)
+        let hold = UILongPressGestureRecognizer(target: self, action: #selector(held))
+        hold.allowedTouchTypes = tap.allowedTouchTypes
+        hold.delegate = self
+        view.addGestureRecognizer(hold)
+        tap.require(toFail: hold)
         let pencil = UIPencilInteraction()
         pencil.delegate = self
         view.addInteraction(pencil)
@@ -92,17 +99,59 @@ final class ScrollStage: PedalController, Stage, UIScrollViewDelegate, UIGesture
 
     func flush() { visible.values.forEach { $0.flush() } }
 
-    /// Avance ou recule de presque un écran. Renvoie `false` au bout.
+    /// Avance ou recule d'un écran, en s'arrêtant toujours au début d'un système. Renvoie `false` au bout.
     func step(_ direction: Int) -> Bool {
         let maxY = max(scroll.contentSize.height - scroll.bounds.height, 0)
         let y = scroll.contentOffset.y
         if direction > 0, y >= maxY - 2 { return false }
         if direction < 0, y <= 2 { return false }
-        let target = min(max(y + CGFloat(direction) * scroll.bounds.height * 0.85, 0), maxY)
-        UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.35, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
-            self.scroll.contentOffset.y = target
-        } completion: { _ in self.report() }
+        glide(to: min(max(target(from: y, direction: direction), 0), maxY))
         return true
+    }
+
+    private func glide(to y: CGFloat) {
+        UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.35, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+            self.scroll.contentOffset.y = y
+        } completion: { _ in self.report() }
+    }
+
+    private func target(from y: CGFloat, direction: Int) -> CGFloat {
+        let h = scroll.bounds.height, plain = y + CGFloat(direction) * h * 0.85
+        let lines = systems(near: y)
+        if direction > 0 {
+            // Le premier système qu'on ne voyait pas en entier passe en haut.
+            guard let next = lines.first(where: { $0.upperBound > y + h - 2 }), next.lowerBound > y + h * 0.25 else { return plain }
+            return next.lowerBound
+        }
+        guard let first = lines.first(where: { $0.lowerBound >= y - 2 }), let start = lines.first(where: { $0.lowerBound >= first.lowerBound - h }),
+              start.lowerBound < y - h * 0.25 else { return plain }
+        return start.lowerBound
+    }
+
+    /// Hauteurs des systèmes autour de l'écran, dans le contenu.
+    private func systems(near y: CGFloat) -> [ClosedRange<CGFloat>] {
+        guard let state else { return [] }
+        let h = scroll.bounds.height
+        return frames.indices.filter { frames[$0].maxY > y - h * 2 && frames[$0].minY < y + h * 3 }.flatMap { i -> [ClosedRange<CGFloat>] in
+            let d = state.displays[i], crop = d.crop ?? .full, f = frames[i]
+            func place(_ v: Double) -> CGFloat { f.minY + CGFloat((v - crop.y) / crop.height) * f.height }
+            return d.bands.map { place($0.top)...place($0.bottom) }
+        }
+    }
+
+    /// La mesure en cours reste dans le haut de l'écran.
+    func light(_ mark: FollowMark?) {
+        visible.values.forEach { $0.light(mark) }
+        guard let mark, let state, !scroll.isTracking, !scroll.isDecelerating,
+              let i = state.displays.firstIndex(where: { $0.page.id == mark.page }) else { litLine = nil; return }
+        let crop = state.displays[i].crop ?? .full, f = frames[i]
+        let top = f.minY + CGFloat((mark.rect.y - crop.y) / crop.height) * f.height
+        guard litLine.map({ abs($0 - top) > 2 }) ?? true else { return }
+        litLine = top
+        let y = scroll.contentOffset.y, h = scroll.bounds.height
+        if top < y + h * 0.06 || top + CGFloat(mark.rect.height / crop.height) * f.height > y + h * 0.62 {
+            glide(to: min(max(top - h * 0.14, 0), max(scroll.contentSize.height - h, 0)))
+        }
     }
 
     private func layoutPages() {
@@ -204,6 +253,12 @@ final class ScrollStage: PedalController, Stage, UIScrollViewDelegate, UIGesture
         if visible.values.contains(where: { $0.hasLink(at: scroll.convert(p, to: $0)) }) { return }
         let x = g.location(in: view).x / max(view.bounds.width, 1)
         if x < state.tapZone { delegate?.turn(-1) } else if x > 1 - state.tapZone { delegate?.turn(1) } else { delegate?.toggleChrome() }
+    }
+
+    @objc private func held(_ g: UILongPressGestureRecognizer) {
+        guard g.state == .began, let view = visible.values.first(where: { $0.bounds.contains(g.location(in: $0)) }),
+              let id = view.display?.page.id, let p = view.position(at: g.location(in: view)) else { return }
+        delegate?.held(page: id, at: p)
     }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {

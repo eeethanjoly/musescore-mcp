@@ -116,13 +116,16 @@ struct AudioTrack: Codable, Hashable, Identifiable, Sendable {
     var file: FileRef
     var duration: Double
     var turns: [TurnCue] = []
+    /// Joué par MuseScore : colle au minutage de la partition, mesure par mesure.
+    var isTimed = false
 
-    init(id: UUID = UUID(), title: String, file: FileRef, duration: Double, turns: [TurnCue] = []) {
+    init(id: UUID = UUID(), title: String, file: FileRef, duration: Double, turns: [TurnCue] = [], isTimed: Bool = false) {
         self.id = id
         self.title = title
         self.file = file
         self.duration = duration
         self.turns = turns
+        self.isTimed = isTimed
     }
 
     init(from decoder: Decoder) throws {
@@ -132,6 +135,7 @@ struct AudioTrack: Codable, Hashable, Identifiable, Sendable {
         file = try c.decode(FileRef.self, forKey: .file)
         duration = c.or(.duration, 0)
         turns = c.or(.turns, [])
+        isTimed = c.or(.isTimed, false)
     }
 }
 
@@ -188,6 +192,12 @@ struct Score: Codable, Hashable, Identifiable, Sendable {
     var beat: Beat?
     /// Durée prévue, en secondes, pour le minutage des setlists.
     var duration: Int?
+    /// Place et moment de chaque mesure, si la partition vient de MuseScore.
+    var timing: ScoreTiming?
+    /// Le fichier MuseScore d'où elle vient : une nouvelle version la met à jour au lieu de faire un doublon.
+    var origin: UUID?
+    /// Paquet « .volti » déposé depuis le PC, à déballer sur l'iPad.
+    var kit: FileRef?
 
     init(id: UUID = UUID(), title: String, composer: String = "", addedAt: Date = Date(), file: FileRef) {
         self.id = id
@@ -221,6 +231,9 @@ struct Score: Codable, Hashable, Identifiable, Sendable {
         audio = c.or(.audio, [])
         beat = c.optional(.beat)
         duration = c.optional(.duration)
+        timing = c.optional(.timing)
+        kit = c.optional(.kit)
+        origin = c.optional(.origin)
     }
 
     /// Le premier calque a le même identifiant sur tous les appareils, sans se concerter.

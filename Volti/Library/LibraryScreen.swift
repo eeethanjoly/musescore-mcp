@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 enum LibrarySection: Hashable {
     case scores(LibraryFilter)
-    case composers, genres, tags
+    case composers, genres, tags, practice
     case setlist(UUID)
 }
 
@@ -59,6 +59,7 @@ struct LibraryScreen: View {
                 row(.scores(.all), "Partitions", "music.note.list", count: app.library.scores.count)
                 row(.scores(.recent), "Récentes", "clock")
                 row(.scores(.favorites), "Favoris", "heart")
+                row(.practice, "Mon travail", "chart.bar")
             }
             Section("Setlists") {
                 ForEach(app.library.sortedSetlists) { list in
@@ -115,6 +116,7 @@ struct LibraryScreen: View {
         case .genres: FacetList(title: "Genres", facets: app.library.genres, icon: "square.stack") { .genre($0) }
         case .tags: FacetList(title: "Étiquettes", facets: app.library.tags, icon: "tag") { .tag($0) }
         case let .setlist(id): SetlistScreen(id: id)
+        case .practice: PracticeScreen()
         }
     }
 }
@@ -400,6 +402,7 @@ struct DroppedFile: Transferable {
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(importedContentType: .pdf) { try copy($0) }
+        FileRepresentation(importedContentType: .volti) { try copy($0) }
         FileRepresentation(importedContentType: .image) { try copy($0) }
     }
 

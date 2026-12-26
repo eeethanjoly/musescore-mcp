@@ -56,7 +56,7 @@ struct ReaderScreen: View {
             } else {
                 StageHost(model: model, images: images, desk: desk, state: model.stageState)
                     // Une nouvelle partition ou un autre type d'affichage : une nouvelle scène.
-                    .id("\(ObjectIdentifier(images))-\(model.layout == .scroll)")
+                    .id("\(ObjectIdentifier(images))-\(model.layout.isRolling ? model.layout.rawValue : "pages")")
                     .ignoresSafeArea()
             }
         } else {
@@ -114,6 +114,7 @@ struct ReaderScreen: View {
                 TopBar(model: model)
                 Spacer()
                 if model.returnPage != nil { comeBack }
+                if model.isFollowing { FollowBar(model: model).padding(.bottom, 8) }
                 if !model.pages.isEmpty { BottomBar(model: model) }
             }
             .padding(.horizontal, 14)
@@ -208,6 +209,10 @@ private struct TopBar: View {
             Spacer(minLength: 8)
             if model.score != nil {
                 HStack(spacing: 0) {
+                    if model.timedTrack != nil {
+                        BarButton(title: "Suivre la musique", systemImage: model.isFollowing && app.player.isPlaying ? "pause.fill" : "play.fill", isOn: model.isFollowing) { model.toggleFollow() }
+                            .accessibilityIdentifier("suivre")
+                    }
                     BarButton(title: "Annoter", systemImage: "pencil.tip.crop.circle", tint: .crayonRouge) { model.annotate(pageAt: model.position.page) }
                         .accessibilityIdentifier("annoter")
                     BarButton(title: "Métronome", systemImage: "metronome", isOn: app.metronome.isRunning) { model.panel = .metronome }
@@ -304,8 +309,8 @@ private struct BottomBar: View {
             if model.isSetlist {
                 BarButton(title: "Morceau précédent", systemImage: "backward.end") { model.go(toItem: model.itemIndex - 1) }.disabled(model.itemIndex == 0)
             }
-            if model.layout == .scroll {
-                BarButton(title: "Défilement automatique", systemImage: model.autoScroll ? "pause.fill" : "arrow.down.to.line", isOn: model.autoScroll) { model.autoScroll.toggle() }
+            if model.layout.isRolling {
+                BarButton(title: "Défilement automatique", systemImage: model.autoScroll ? "pause.fill" : (model.layout == .ribbon ? "arrow.right.to.line" : "arrow.down.to.line"), isOn: model.autoScroll) { model.autoScroll.toggle() }
             }
             GeometryReader { g in
                 let w = max(g.size.width - 20, 1)
@@ -342,7 +347,7 @@ private struct BottomBar: View {
                 BarButton(title: "Morceau suivant", systemImage: "forward.end") { model.go(toItem: model.itemIndex + 1) }.disabled(model.itemIndex + 1 >= model.items.count)
             }
         }
-        .padding(.leading, model.isSetlist || model.layout == .scroll ? 4 : 16)
+        .padding(.leading, model.isSetlist || model.layout.isRolling ? 4 : 16)
         .padding(.trailing, 4)
         .frame(maxWidth: 720)
         .floatingBar(in: Capsule())
@@ -352,6 +357,34 @@ private struct BottomBar: View {
         guard count > 1 else { return 0 }
         return min(max(Int((x / width * CGFloat(count - 1)).rounded()), 0), count - 1)
     }
+}
+
+/// Les commandes du suivi : vitesse, ligne en boucle, son coupé.
+private struct FollowBar: View {
+    @Environment(AppModel.self) private var app
+    let model: ReaderModel
+
+    var body: some View {
+        HStack(spacing: 2) {
+            BarButton(title: "Plus lent", systemImage: "minus") { change(-0.05) }.disabled(app.player.rate <= 0.5)
+            Button { app.player.rate = 1 } label: {
+                Text("\(Int((app.player.rate * 100).rounded())) %").font(.subheadline.weight(.semibold)).monospacedDigit().frame(minWidth: 58, minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(PressedScale())
+            .accessibilityLabel("Vitesse \(Int((app.player.rate * 100).rounded())) pour cent. Toucher pour revenir à la normale.")
+            BarButton(title: "Plus vite", systemImage: "plus") { change(0.05) }.disabled(app.player.rate >= 1.5)
+            Divider().frame(height: 24).padding(.horizontal, 4)
+            BarButton(title: "Répéter cette ligne", systemImage: "repeat", isOn: app.player.loop != nil) { model.toggleLineLoop() }
+                .accessibilityIdentifier("boucle-ligne")
+            BarButton(title: app.player.isMuted ? "Remettre le son" : "Couper le son", systemImage: app.player.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill", isOn: app.player.isMuted) { app.player.isMuted.toggle() }
+            BarButton(title: "Arrêter le suivi", systemImage: "xmark") { model.stopFollow() }
+                .accessibilityIdentifier("fin-suivi")
+        }
+        .padding(.horizontal, 4)
+        .floatingBar(in: Capsule())
+    }
+
+    private func change(_ step: Double) { app.player.rate = min(max(((app.player.rate + step) * 20).rounded() / 20, 0.5), 1.5) }
 }
 
 private struct PagePreview: View {

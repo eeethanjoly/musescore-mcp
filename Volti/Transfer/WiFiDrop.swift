@@ -128,7 +128,7 @@ final class WiFiDrop {
     button{font:inherit;font-weight:600;color:var(--page);background:var(--bleu);border:0;border-radius:10px;padding:12px 20px;cursor:pointer}[hidden]{display:none!important}:focus-visible{outline:3px solid var(--bleu);outline-offset:2px}
     </style></head><body><main><h1>Déposer des partitions</h1>
     <section id="a"><p>Entre le code affiché sur l'iPad.</p><form id="f"><input id="c" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Code" required autofocus><button>Ouvrir</button></form><p id="e" role="alert" style="color:var(--rouge);margin-top:12px"></p></section>
-    <section id="b" hidden><p>Garde l'écran « Depuis un ordinateur » ouvert sur l'iPad pendant l'envoi.</p><label class="zone" id="z"><strong>Glisse tes PDF ici</strong><span>ou clique pour les choisir</span><input id="i" type="file" accept="application/pdf,image/*" multiple></label><ul id="l" aria-live="polite"></ul></section>
+    <section id="b" hidden><p>Garde l'écran « Depuis un ordinateur » ouvert sur l'iPad pendant l'envoi.</p><label class="zone" id="z"><strong>Glisse tes PDF ou tes fichiers .volti ici</strong><span>ou clique pour les choisir</span><input id="i" type="file" accept=".pdf,.volti,application/pdf,image/*" multiple></label><ul id="l" aria-live="polite"></ul></section>
     </main><script>
     const $=(x)=>document.getElementById(x);let code="";
     $("f").addEventListener("submit",async(e)=>{e.preventDefault();code=$("c").value.trim();const r=await fetch("/code?code="+encodeURIComponent(code),{method:"POST"}).catch(()=>null);if(r&&r.ok){$("a").hidden=true;$("b").hidden=false}else{$("e").textContent=r?await r.text():"L'iPad ne répond pas."}});

@@ -64,6 +64,32 @@
 			<key>LSItemContentTypes</key>
 			<array><string>com.adobe.pdf</string></array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Partition Volti</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array><string>fr.volti.partition</string></array>
+		</dict>
+	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>fr.volti.partition</string>
+			<key>UTTypeDescription</key>
+			<string>Partition Volti</string>
+			<key>UTTypeConformsTo</key>
+			<array><string>public.data</string></array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array><string>volti</string></array>
+			</dict>
+		</dict>
 	</array>
 	<key>CFBundleURLTypes</key>
 	<array>

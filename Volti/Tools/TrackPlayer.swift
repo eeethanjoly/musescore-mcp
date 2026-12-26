@@ -22,6 +22,10 @@ final class TrackPlayer {
     private(set) var recorded: [TurnCue] = []
 
     @ObservationIgnored var onTurn: (UUID) -> Void = { _ in }
+    /// Trente fois par seconde pendant la lecture, et à chaque saut.
+    @ObservationIgnored var onTime: (Double) -> Void = { _ in }
+    /// Sans le son : la mesure en cours et les tournes suivent quand même.
+    var isMuted = false { didSet { node.volume = isMuted ? 0 : 1 } }
 
     @ObservationIgnored private let engine = AVAudioEngine()
     @ObservationIgnored private let node = AVAudioPlayerNode()
@@ -66,6 +70,7 @@ final class TrackPlayer {
         loop = nil
         recorded = []
         isRecordingTurns = false
+        isMuted = false
     }
 
     func toggle() { isPlaying ? pause() : play() }
@@ -97,6 +102,7 @@ final class TrackPlayer {
     func seek(to t: Double) {
         time = min(max(t, 0), max(duration - 0.01, 0))
         if isPlaying { restart(at: time) }
+        onTime(time)
     }
 
     /// Le lecteur vient de tourner une page.
@@ -160,6 +166,7 @@ final class TrackPlayer {
     private func tick() {
         let before = time
         time = currentTime()
+        onTime(time)
         if loop == nil, time >= duration - 0.02 {
             pause()
             time = 0
