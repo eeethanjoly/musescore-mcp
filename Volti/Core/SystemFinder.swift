@@ -18,13 +18,18 @@ enum SystemFinder {
     /// - Parameter pixels: luminance, une ligne après l'autre (0 = noir).
     static func detect(pixels: [UInt8], width: Int, height: Int) -> [SystemBand] {
         guard width > 100, height > 100, pixels.count >= width * height else { return [] }
+        return pixels.withUnsafeBufferPointer { detect($0, width, height) }
+    }
+
+    private static func detect(_ pixels: UnsafeBufferPointer<UInt8>, _ width: Int, _ height: Int) -> [SystemBand] {
         let dark = darkness(pixels, width * height)
         let slope = slant(pixels, width, height, dark: dark)
         let ink = rows(pixels, width, height, dark: dark, slope: slope, step: 1)
 
         // 1. Les lignes de portée : des rangées noires sur presque toute la largeur de la musique.
         let top = ink.sorted(by: >)
-        let reference = top[min(12, top.count - 1)]
+        // La cinquième rangée la plus noire : une page peut n’avoir qu’une seule portée.
+        let reference = top[4]
         guard reference > width / 3 else { return [] }
         var lines: [Double] = []
         var y = 0
@@ -83,7 +88,7 @@ enum SystemFinder {
     }
 
     /// En dessous de cette luminance, c'est de l'encre : le papier d'un scan est rarement blanc.
-    private static func darkness(_ pixels: [UInt8], _ count: Int) -> UInt8 {
+    private static func darkness(_ pixels: UnsafeBufferPointer<UInt8>, _ count: Int) -> UInt8 {
         var histogram = [Int](repeating: 0, count: 256)
         for i in stride(from: 0, to: count, by: 7) { histogram[Int(pixels[i])] += 1 }
         var seen = 0, paper = 255
@@ -95,7 +100,7 @@ enum SystemFinder {
     }
 
     /// Encre par rangée, en suivant une pente (en pixels par pixel).
-    private static func rows(_ pixels: [UInt8], _ width: Int, _ height: Int, dark: UInt8, slope: Double, step: Int) -> [Int] {
+    private static func rows(_ pixels: UnsafeBufferPointer<UInt8>, _ width: Int, _ height: Int, dark: UInt8, slope: Double, step: Int) -> [Int] {
         var ink = [Int](repeating: 0, count: height)
         for x in stride(from: 0, to: width, by: step) {
             let shift = Int((slope * Double(x - width / 2)).rounded())
@@ -105,9 +110,10 @@ enum SystemFinder {
     }
 
     /// De combien la page penche : quand la pente est bonne, les lignes de portée se concentrent sur peu de rangées.
-    private static func slant(_ pixels: [UInt8], _ width: Int, _ height: Int, dark: UInt8) -> Double {
+    private static func slant(_ pixels: UnsafeBufferPointer<UInt8>, _ width: Int, _ height: Int, dark: UInt8) -> Double {
         var best = (slope: 0.0, score: 0.0)
-        for k in -24...24 {
+        // D'abord à grands pas, puis autour du meilleur.
+        func sharpness(_ k: Int) {
             let slope = Double(k) / Double(width)
             var score = 0.0
             for n in rows(pixels, width, height, dark: dark, slope: slope, step: 4) { score += Double(n * n) }
@@ -115,11 +121,14 @@ enum SystemFinder {
             score *= 1 - Double(abs(k)) * 0.0005
             if score > best.score { best = (slope, score) }
         }
+        for k in stride(from: -24, through: 24, by: 3) { sharpness(k) }
+        let near = Int((best.slope * Double(width)).rounded())
+        for k in [near - 2, near - 1, near + 1, near + 2] { sharpness(k) }
         return best.slope
     }
 
     /// Une colonne noire traverse-t-elle tout l'espace entre deux portées ?
-    private static func joined(_ pixels: [UInt8], _ width: Int, _ height: Int, dark: UInt8, slope: Double, from a: Int, to b: Int) -> Bool {
+    private static func joined(_ pixels: UnsafeBufferPointer<UInt8>, _ width: Int, _ height: Int, dark: UInt8, slope: Double, from a: Int, to b: Int) -> Bool {
         guard b > a else { return true }
         let needed = Int((Double(b - a + 1) * 0.94).rounded(.up))
         for x in 1..<(width - 1) {

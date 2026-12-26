@@ -230,7 +230,7 @@ final class JourneyTests: XCTestCase {
         shot("29-suivi-boucle")
         app.buttons["boucle-ligne"].tap()
         // Appui long sur le dernier système : la musique y saute, puis la page tourne toute seule.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.9)).press(forDuration: 0.9)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.8)).press(forDuration: 0.9)
         let turned = expectation(for: NSPredicate(format: "label == '2 / 3'"), evaluatedWith: counter)
         wait(for: [turned], timeout: 45)
         settle(1)

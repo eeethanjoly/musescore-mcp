@@ -51,6 +51,14 @@ struct SystemFinderTests {
         #expect(SystemFinder.detect(pixels: quartet.pixels, width: 900, height: 1200).count == 2)
     }
 
+    @Test("une dernière page avec une seule portée") func lastPage() {
+        var one = FakePage(), piano = FakePage()
+        one.system(at: 120, staves: 1)
+        piano.system(at: 120, staves: 2)
+        #expect(SystemFinder.detect(pixels: one.pixels, width: 900, height: 1200).count == 1)
+        #expect(SystemFinder.detect(pixels: piano.pixels, width: 900, height: 1200).count == 1)
+    }
+
     @Test("ni page blanche ni texte ne passent pour de la musique") func noMusic() {
         #expect(SystemFinder.detect(pixels: FakePage().pixels, width: 900, height: 1200).isEmpty)
         var text = FakePage()

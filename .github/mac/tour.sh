@@ -45,7 +45,7 @@ PY
   say "simulateur : $(xcrun simctl list devices | grep "$SIM" | head -1 | xargs)"
   (xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" -b) > "$OUT/demarrage.log" 2>&1 &
   xcodebuild build-for-testing -project Volti.xcodeproj -scheme Volti -configuration Debug -destination "id=$SIM" \
-    -derivedDataPath "$DD" -skipMacroValidation CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > "$OUT/construire.log" 2>&1
+    -derivedDataPath "$DD" -skipMacroValidation CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=singlefile ENABLE_TESTABILITY=YES > "$OUT/construire.log" 2>&1
   code=$?
   say "construction : code $code, $(errors "$OUT/construire.log" "$OUT/construire.txt") erreurs"
   if [ $code != 0 ]; then grep 'error' "$OUT/construire.txt" | head -60; tail -40 "$OUT/construire.log" | cut -c1-600; exit 1; fi

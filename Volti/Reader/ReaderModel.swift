@@ -210,7 +210,7 @@ final class ReaderModel: Identifiable, StageDelegate {
                 found[page.id] = await document.systems(of: page)
                 guard !Task.isCancelled else { return }
                 // Les pages proches tout de suite, le reste d'un seul coup.
-                if i == min(3, order.count - 1) || i == order.count - 1 { self?.bands = found }
+                if i == min(1, order.count - 1) || i == min(6, order.count - 1) || i == order.count - 1 { self?.bands = found }
             }
         }
     }

@@ -114,8 +114,12 @@ actor ScoreDocument {
     }
 
     /// Les systèmes d'une page, de haut en bas.
-    func systems(of page: PageRef) -> [SystemBand] {
-        grayscale(page, width: SystemFinder.width).map { SystemFinder.detect(pixels: $0.pixels, width: SystemFinder.width, height: $0.height) } ?? []
+    /// Le calcul se fait hors de ce document : il ne doit jamais faire attendre le dessin d'une page.
+    nonisolated func systems(of page: PageRef) async -> [SystemBand] {
+        guard let image = await grayscale(page, width: SystemFinder.width) else { return [] }
+        return await Task.detached(priority: .utility) {
+            SystemFinder.detect(pixels: image.pixels, width: SystemFinder.width, height: image.height)
+        }.value
     }
 
     private func grayscale(_ page: PageRef, width: Int) -> (pixels: [UInt8], height: Int)? {
