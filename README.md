@@ -30,11 +30,29 @@ Dans Volti, touche **+** puis **Depuis un ordinateur…** :
 - **En Wi-Fi** : ouvre sur le PC l'adresse affichée, tape le code et glisse tes PDF.
 - **Par câble USB** : dépose-les dans Volti avec Appareils Apple ou iTunes.
 
-### Partitions MuseScore
+### Partitions MuseScore, avec la musique qui suit
 
-Télécharge le dossier `PC` et double-clique sur **MuseScore vers Volti.cmd**. Il convertit tes `.mscz` en PDF avec ton propre MuseScore et ne modifie jamais les originaux.
+Télécharge le dossier `PC` et double-clique sur **MuseScore vers Volti.cmd**. Pour chaque `.mscz`, il demande à ton MuseScore le PDF, le son et la place de chaque mesure, et range le tout dans un fichier `.volti`. Tes originaux ne sont jamais modifiés.
 
-Avec la synchronisation, colle le lien de dépôt quand il le demande : les PDF arrivent seuls sur l'iPad. Une partition corrigée remplace l'ancienne et garde tes annotations, mais celles-ci ne se déplacent pas si la mise en page change.
+Glisse ces fichiers `.volti` vers l'iPad comme des PDF. Le bouton ▶ apparaît alors en haut du lecteur :
+
+- la mesure jouée s'éclaire et les pages tournent seules, reprises comprises ;
+- un appui long sur une mesure fait partir la musique de là ;
+- la petite barre règle la vitesse, répète la ligne en cours ou coupe le son (les pages suivent quand même).
+
+Une partition corrigée remplace l'ancienne et garde tes annotations. Elles ne se déplacent pas si la mise en page change.
+
+Avec la synchronisation, colle le lien de dépôt quand le script le demande : tout arrive seul sur l'iPad.
+
+## Façons de lire
+
+- **Demi-page** : la coupure se place seule entre deux systèmes. Tu peux la régler dans Affichage.
+- **Défilement** : la pédale s'arrête toujours au début d'un système.
+- **Ruban** : tous les systèmes bout à bout, en grand, sans tourner de page. Il faut des portées bien visibles ; sinon la page entière s'affiche.
+
+## Mon travail
+
+Volti compte le temps passé partition ouverte, app au premier plan. Ces minutes restent sur chaque iPad, elles ne se synchronisent pas.
 
 ## Synchroniser plusieurs iPad (facultatif)
 
