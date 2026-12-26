@@ -1,14 +1,14 @@
-[19:09:08] commit a1b22c8 — Résultats : Volti.ipa [skip ci]
-[19:09:09] 26.7.3 x86_64 — Xcode 26.6 Build version 17F113 
-[19:09:16] simulateur : iPad Air 11-inch (M4) (C6D2997E-6F07-43FC-B9AC-832B7AC6F06B) (Shutdown)
-[19:33:01] construction : code 0, 0 erreurs
-[19:33:08] simulateur prêt
-[19:37:16] unites : code 0, 99 réussis, 0 ratés
-largeur 600, région 1.0 : 19/19 points, 0.06 s
-largeur 600, région 0.88 : 19/19 points, 0.09 s
-largeur 1640, région 1.0 : 19/19 points, 0.39 s
-largeur 1640, région 0.88 : 19/19 points, 0.41 s
-largeur 2400, région 1.0 : 19/19 points, 1.64 s
-largeur 2400, région 0.88 : 19/19 points, 0.81 s
-[19:44:53] parcours : code 0, 4 réussis, 0 ratés
-[19:45:02] fin
+[19:52:59] commit 3be35b0 — Résultats : Volti.ipa [skip ci]
+[19:53:01] 26.7.3 x86_64 — Xcode 26.6 Build version 17F113 
+[19:53:08] simulateur : iPad Air 11-inch (M4) (C6D2997E-6F07-43FC-B9AC-832B7AC6F06B) (Shutdown)
+[20:11:57] construction : code 0, 0 erreurs
+[20:12:08] simulateur prêt
+[20:15:24] unites : code 0, 99 réussis, 0 ratés
+largeur 600, région 1.0 : 19/19 points, 0.05 s
+largeur 600, région 0.88 : 19/19 points, 0.05 s
+largeur 1640, région 1.0 : 19/19 points, 0.30 s
+largeur 1640, région 0.88 : 19/19 points, 0.37 s
+largeur 2400, région 1.0 : 19/19 points, 4.08 s
+largeur 2400, région 0.88 : 19/19 points, 1.41 s
+[20:35:34] parcours : code 0, 10 réussis, 0 ratés
+[20:36:05] fin
