@@ -86,7 +86,7 @@ struct DisplayPanel: View {
         reader.refreshPages()
     }
 
-    private func split(_ value: Double, page: UUID) {
+    private func split(_ value: Double?, page: UUID) {
         guard let id = reader.score?.id else { return }
         app.library.update(id) { s in if let i = s.pageIndex(page) { s.pages[i].split = value } }
         reader.refreshPages()
