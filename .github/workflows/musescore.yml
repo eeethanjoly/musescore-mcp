@@ -1,0 +1,45 @@
+name: MuseScore
+
+on:
+  push:
+    branches: [volti]
+    paths: [".github/workflows/musescore.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    name: Exports du vrai MuseScore
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with: { ref: volti }
+      - name: Installer
+        shell: pwsh
+        run: |
+          choco install musescore -y --no-progress | Select-Object -Last 5
+          Get-ChildItem 'C:\Program Files\MuseScore*\bin\MuseScore*.exe' | ForEach-Object { "$($_.FullName) $($_.VersionInfo.FileVersion)" }
+      - name: Exporter
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $m = (Get-ChildItem 'C:\Program Files\MuseScore*\bin\MuseScore4.exe')[0].FullName
+          $d = 'PC\essais'
+          foreach ($e in 'mscz','pdf','mpos','spos','mp3','metajson') {
+            $src = if ($e -eq 'mscz') { "$d\suivi.musicxml" } else { "$d\suivi.mscz" }
+            $t = Get-Date
+            $p = Start-Process $m -ArgumentList '-o', "$d\suivi.$e", $src -PassThru -WindowStyle Hidden
+            $ok = $p.WaitForExit(240000); if (-not $ok) { $p.Kill() }
+            $f = Get-Item "$d\suivi.$e" -ErrorAction SilentlyContinue
+            "$e fini=$ok code=$($p.ExitCode) taille=$($f.Length) durée=$(((Get-Date)-$t).TotalSeconds)"
+          }
+          Get-Content "$d\suivi.mpos" -TotalCount 12
+          Remove-Item "$d\suivi.spos" -ErrorAction SilentlyContinue
+      - name: Publier
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          git add -f PC/essais && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Exports MuseScore d'essai [skip ci]" || exit 0
+          for _ in 1 2 3; do git pull -q --rebase origin volti; git push -q origin HEAD:volti && exit 0; done

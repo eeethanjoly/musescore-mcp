@@ -3,7 +3,7 @@ name: Volti
 on:
   push:
     branches: [volti]
-    paths-ignore: ["PC/**", "resultats/**", "**.md", ".github/workflows/pc.yml"]
+    paths-ignore: [".github/workflows/musescore.yml", "PC/**", "resultats/**", "**.md", ".github/workflows/pc.yml"]
   workflow_dispatch:
 
 permissions:
