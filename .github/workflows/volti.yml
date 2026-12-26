@@ -49,7 +49,6 @@ jobs:
           xcodebuild -version
       - name: Construire
         id: ipa
-        continue-on-error: true
         run: bash .github/mac/tour.sh "$RUNNER_TEMP/ipa" ipa
       - name: Publier Volti.ipa dans la branche volti
         if: always()

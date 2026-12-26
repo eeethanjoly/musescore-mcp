@@ -108,6 +108,8 @@ if want ipa; then
     code=$?
     say "appareil ($mode) : code $code, $(errors "$OUT/ipa.log" "$OUT/ipa.txt") erreurs"
     [ $code = 0 ] && break
+    # Une vraie erreur dans le code : inutile d'essayer d'autres réglages.
+    [ -s "$OUT/ipa.txt" ] && grep -q 'error: ' "$OUT/ipa.txt" && break
     grep -E '^[0-9]+\.[[:space:]]' "$OUT/ipa.log" | cut -c1-500 | sort -u | head -12
   done
   if [ $code = 0 ]; then
