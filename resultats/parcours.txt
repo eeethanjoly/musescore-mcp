@@ -1,9 +1,7 @@
-✓ JourneyTests / test11GuideOnPlainPDF() (2m 39s)
-✗ JourneyTests / test12TrashAndMerge() (32m)
-    JourneyTests.swift:305: Failed to resolve query: Timed out while evaluating UI query.
-✗ JourneyTests / test13TabsStampsAndLink() (1m 19s)
-    JourneyTests.swift:323: XCTAssertEqual failed: ("0") is not equal to ("2")
-    JourneyTests.swift:324: Failed to tap "Fermer cet onglet" Button: No matches found for first query match sequence: `Descendants matching type Button` -> `Elements matching predicate '"Fermer cet onglet" IN identifiers'`, given input App element pid: 39283
+✗ JourneyTests / test12TrashAndMerge() (3m 48s)
+    JourneyTests.swift:305: XCTAssertFalse failed - la partition quitte la bibliothèque
+✗ JourneyTests / test13TabsStampsAndLink() (2m 30s)
+    JourneyTests.swift:331: Failed to tap "Arrêter" Button: No matches found for first query match sequence: `Descendants matching type Button` -> `Elements matching predicate '"Arrêter" IN identifiers'`, given input App element pid: 70805
 Possibly caused by runtime issues:
 Automation type mismatch: computed Button from legacy attributes vs PopUpButton from modern attribute. Input attributes and values: {
     "XC_kAXXCAttributeAutomationType" = 14;
@@ -12,4 +10,3 @@ Automation type mismatch: computed Button from legacy attributes vs PopUpButton 
     "XC_kAXXCAttributeTraits" = 1108101562369;
 }
 See test report attachments for more detail.
-✓ JourneyTests / test14SecondWindow() (1m)
