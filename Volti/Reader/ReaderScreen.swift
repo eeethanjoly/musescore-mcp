@@ -39,7 +39,7 @@ struct ReaderScreen: View {
 
     private func detents(_ panel: ReaderPanel) -> Set<PresentationDetent> {
         switch panel {
-        case .metronome: [.height(560), .large]
+        case .metronome, .link: [.height(560), .large]
         case .tuner, .keyboard, .audio: [.height(430), .large]
         default: [.medium, .large]
         }

@@ -294,7 +294,7 @@ final class JourneyTests: XCTestCase {
         let title = app.textFields["Titre du recueil"]
         title.tap(); title.typeText("Audition")
         app.navigationBars["Fusionner"].buttons["Fusionner"].tap()
-        let merged = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Audition'")).firstMatch
+        let merged = app.buttons.matching(NSPredicate(format: "label == 'Audition'")).firstMatch
         XCTAssertTrue(merged.waitForExistence(timeout: 15), "le recueil fusionné apparaît"); settle(1.5)
         merged.press(forDuration: 1.4)
         let remove = app.buttons["Supprimer"].firstMatch
@@ -316,7 +316,7 @@ final class JourneyTests: XCTestCase {
         launch("-exemples")
         openPrelude()
         app.buttons["plus"].tap()
-        app.buttons["Ouvrir une autre partition à côté…"].tap(); settle(1.2)
+        app.buttons["Ouvrir une autre partition à côté…"].tap(); settle(3)
         shot("41b-choisir-onglet")
         app.staticTexts["Menuet en sol majeur, BWV Anh. 114"].firstMatch.tap(); settle()
         app.navigationBars["1 choisi"].buttons["Ajouter"].tap(); settle(2)
@@ -328,6 +328,7 @@ final class JourneyTests: XCTestCase {
         app.buttons["Relier des iPad"].tap(); settle(1)
         app.buttons["Cet iPad dirige"].tap(); settle(1.5)
         shot("43-relier")
+        if !app.buttons["Arrêter"].exists { app.swipeUp(); settle(1) }
         app.buttons["Arrêter"].firstMatch.tap(); settle()
         app.buttons["OK"].firstMatch.tap(); settle()
         app.buttons["annoter"].tap(); settle(1.5)
