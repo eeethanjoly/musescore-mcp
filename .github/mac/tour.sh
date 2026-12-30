@@ -11,6 +11,8 @@ want() { [[ "$STEPS" == *" $1 "* ]]; }
 option() { sed -n "s/^$1=//p" .github/mac/options 2>/dev/null | tail -1; }
 say() { echo "[$(date -u +%H:%M:%S)] $*" | tee -a "$OUT/bilan.txt"; }
 errors() { grep -E '(error|warning): ' "$1" | sed "s#$PWD/##g" | sort -u > "$2"; grep -c 'error: ' "$2" || true; }
+# « etapes » permet de sauter les essais unitaires quand on cherche une panne d'interface.
+if want parcours && [ -n "$(option etapes)" ]; then STEPS=" $(option etapes) "; fi
 say "commit $(git rev-parse --short HEAD) — $(git log -1 --format=%s)"
 say "$(sw_vers -productVersion) $(uname -m) — $(xcodebuild -version | tr '\n' ' ')"
 
@@ -84,6 +86,12 @@ fi
 if want parcours; then
   only=(); for t in $(option tests); do only+=("-only-testing:VoltiUITests/$t"); done
   [ ${#only[@]} = 0 ] && only=(-only-testing:VoltiUITests)
+  # Si l'app se fige, on note où : la pile du fil principal, une fois par minute.
+  (while sleep 40; do
+    pid=$(pgrep -f 'Volti.app/Volti$' | head -1); [ -z "$pid" ] && continue
+    cpu=$(ps -o %cpu= -p "$pid" | cut -d. -f1 | tr -d ' ')
+    [ "${cpu:-0}" -gt 85 ] && { echo "=== $(date -u +%T) cpu $cpu"; sample "$pid" 2 2>/dev/null | sed -n '/Call graph/,/Total number/p' | cut -c1-200 | head -160; }
+  done > "$OUT/fige.txt") & WATCH=$!
   run_tests parcours "${only[@]}"
   # Le simulateur ne démarre pas toujours ses services : on le relance une fois si aucun parcours n'est passé.
   if ! grep -q '^✓' "$OUT/parcours.txt"; then
@@ -93,6 +101,7 @@ if want parcours; then
     mv "$WORK/parcours.xcresult" "$WORK/parcours-rate.xcresult"
     RESULT=0; run_tests parcours "${only[@]}"
   fi
+  kill $WATCH 2>/dev/null
   xcrun xcresulttool export attachments --path "$WORK/parcours.xcresult" --output-path "$WORK/pieces" > /dev/null 2>&1
   python3 .github/mac/captures.py "$WORK/pieces" "$OUT/captures"
   mkdir -p "$OUT/plantages"
