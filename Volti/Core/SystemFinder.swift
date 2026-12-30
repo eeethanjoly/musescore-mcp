@@ -10,6 +10,9 @@ struct SystemBand: Codable, Hashable, Sendable {
     var staffBottom: Double
     /// Bords des mesures, de gauche à droite (0...1) : le début de la ligne, chaque barre, la fin.
     var bars: [Double] = []
+    /// Mesures de cette ligne qui commencent, ou finissent, par une barre de reprise.
+    var opens: [Int] = []
+    var closes: [Int] = []
 }
 
 /// Trouve les systèmes d'une page à partir de son image, sans rien savoir des notes.
@@ -86,16 +89,17 @@ enum SystemFinder {
         let last = systems[systems.count - 1].bottom
         cuts.append(quiet(last + 1, min(last + small * 9, h - 1), prefer: last + small * 7))
         return systems.indices.map {
-            SystemBand(top: cuts[$0] / h, bottom: cuts[$0 + 1] / h, staffTop: systems[$0].top / h, staffBottom: systems[$0].bottom / h,
-                       bars: bars(pixels, width, height, dark: dark, slope: slope, staves: members[$0], space: small).map { $0 / Double(width) })
+            let found = bars(pixels, width, height, dark: dark, slope: slope, staves: members[$0], space: small)
+            return SystemBand(top: cuts[$0] / h, bottom: cuts[$0 + 1] / h, staffTop: systems[$0].top / h, staffBottom: systems[$0].bottom / h,
+                              bars: found.edges.map { $0 / Double(width) }, opens: found.opens, closes: found.closes)
         }
     }
 
     /// Les barres de mesure d'un système. Une barre traverse chaque portée de part en part, sans note collée contre elle ;
     /// une queue de note, elle, dépasse la portée ou s'arrête avant.
     private static func bars(_ pixels: UnsafeBufferPointer<UInt8>, _ width: Int, _ height: Int, dark: UInt8, slope: Double,
-                             staves: [(top: Double, bottom: Double)], space: Double) -> [Double] {
-        guard let first = staves.first, let last = staves.last else { return [] }
+                             staves: [(top: Double, bottom: Double)], space: Double) -> (edges: [Double], opens: [Int], closes: [Int]) {
+        guard let first = staves.first, let last = staves.last else { return ([], [], []) }
         let middle = (first.top + last.bottom) / 2
         /// Encre au point (x, y) de la page redressée, à un pixel près en largeur.
         func ink(_ x: Int, _ y: Int, wide: Bool) -> Bool {
@@ -120,10 +124,11 @@ enum SystemFinder {
             if onStaff(x) { run += 1 } else { run = 0 }
             if run >= Int(space * 4) { if left == nil { left = x - run + 1 }; right = x }
         }
-        guard let left, Double(right - left) > space * 8 else { return [] }
+        guard let left, Double(right - left) > space * 8 else { return ([], [], []) }
 
         let side = max(Int((space * 0.55).rounded()), 3)
         var found: [Double] = []
+        var header = Double(left) + space * 10, opening: Double?
         var x = left + Int(space)
         while x < right {
             let whole = staves.allSatisfy { filled(x, $0.top, $0.bottom, wide: true) > 0.95 }
@@ -147,6 +152,8 @@ enum SystemFinder {
                 guard over < 0.7 else { continue }
             }
             found.append(Double(center))
+            // Une grosse barre de reprise juste après la clé : la musique ne commence qu'ensuite.
+            if Double(end - x) >= space * 0.35, Double(center - left) < space * 14 { header = Double(end) + space * 2; opening = Double(center) }
         }
         // Au piano, les barres relient les portées ; un accord ou un chiffrage aligné sur les deux, non.
         if staves.count > 1 {
@@ -156,12 +163,32 @@ enum SystemFinder {
             if crossing.count * 2 >= found.count { found = crossing }
         }
         // Clé, armure et chiffrage : aucune mesure ne tient dans si peu de place.
-        found.removeAll { $0 - Double(left) < space * 10 }
+        found.removeAll { $0 < header }
         // Doubles barres, barres de reprise : une seule limite.
         var edges = [Double(left)]
         for b in found where b - edges[edges.count - 1] > space * 3.2 { edges.append(b) }
         if Double(right) - edges[edges.count - 1] > space * 3.2 { edges.append(Double(right)) } else if edges.count > 1 { edges[edges.count - 1] = Double(right) }
-        return edges
+
+        /// Les deux points d'une reprise, à côté d'une barre : encre dans les deux interlignes du milieu, rien dans les autres.
+        func dots(_ x: Double, _ sign: Double) -> Bool {
+            staves.allSatisfy { s in
+                let gap = (s.bottom - s.top) / 4, reach = max(Int(gap * 0.14), 1)
+                func dark(_ row: Double, _ at: Double) -> Double {
+                    var n = 0, all = 0
+                    for dx in -reach...reach { for dy in -reach...reach { all += 1; if ink(Int(at.rounded()) + dx, Int((s.top + row * gap).rounded()) + dy, wide: false) { n += 1 } } }
+                    return Double(n) / Double(all)
+                }
+                return stride(from: gap * 0.6, through: gap * 2.6, by: 1).contains { d in
+                    let at = x + sign * d
+                    // Un point n'est large que de deux ou trois pixels : on le cherche aussi un pixel plus haut ou plus bas.
+                    func dot(_ row: Double) -> Bool { [0, -1 / gap, 1 / gap].contains { dark(row + $0, at) > 0.6 } }
+                    return dot(1.5) && dot(2.5) && dark(0.5, at) < 0.2 && dark(3.5, at) < 0.2
+                }
+            }
+        }
+        let opens = edges.indices.dropLast().filter { dots($0 == 0 ? opening ?? -1000 : edges[$0], 1) }
+        let closes = edges.indices.dropFirst().filter { dots(edges[$0], -1) }.map { $0 - 1 }
+        return (edges, Array(opens), closes)
     }
 
     /// En dessous de cette luminance, c'est de l'encre : le papier d'un scan est rarement blanc.

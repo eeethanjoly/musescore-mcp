@@ -60,6 +60,7 @@ final class AppModel {
         }
         if !p.midi.isEmpty || library.scores.values.contains(where: { $0.program != nil }) { midi.start() }
         Self.current = self
+        spotlight.refresh(library)
         faces.onTurn = { [weak self] in self?.reader?.turn($0 == .next ? 1 : -1) }
     }
 

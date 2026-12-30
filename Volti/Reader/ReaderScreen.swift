@@ -10,6 +10,7 @@ struct ReaderScreen: View {
     var body: some View {
         ZStack {
             Color(uiColor: paper.color).ignoresSafeArea()
+                .sheet(isPresented: $model.isPickingTab) { ScorePicker { model.addTabs($0) }.environment(app).tint(.crayonBleu) }
             page
             if case .annotating = model.mode {} else { chrome }
         }
@@ -38,7 +39,8 @@ struct ReaderScreen: View {
 
     private func detents(_ panel: ReaderPanel) -> Set<PresentationDetent> {
         switch panel {
-        case .metronome, .tuner, .keyboard, .audio: [.height(430), .large]
+        case .metronome: [.height(560), .large]
+        case .tuner, .keyboard, .audio: [.height(430), .large]
         default: [.medium, .large]
         }
     }
@@ -193,7 +195,6 @@ private struct TopBar: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.supportsMultipleWindows) private var supportsWindows
     @Bindable var model: ReaderModel
-    @State private var pickingTab = false
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
@@ -262,7 +263,7 @@ private struct TopBar: View {
             Button("Fiche de la partition", systemImage: "info.circle") { model.panel = .info }
             Button("Pages, signets, ordre", systemImage: "square.grid.2x2") { model.panel = .pages }
             if model.isSetlist { Button("Setlist", systemImage: "list.number") { model.panel = .setlist } }
-            if !model.isSetlist { Button("Ouvrir une autre partition à côté…", systemImage: "plus.square.on.square") { pickingTab = true } }
+            if !model.isSetlist { Button("Ouvrir une autre partition à côté…", systemImage: "plus.square.on.square") { model.isPickingTab = true } }
             if model.isMain, supportsWindows, let id = model.score?.id { Button("Ouvrir dans une nouvelle fenêtre", systemImage: "macwindow.badge.plus") { openWindow(id: SecondWindow.id, value: id) } }
             Divider()
             Button("Mode concert", systemImage: "lock") {
@@ -273,7 +274,6 @@ private struct TopBar: View {
         } label: { menuIcon("ellipsis") }
         .accessibilityLabel("Plus")
         .accessibilityIdentifier("plus")
-        .sheet(isPresented: $pickingTab) { ScorePicker { model.addTabs($0) }.environment(app).tint(.crayonBleu) }
     }
 
     private func menuIcon(_ name: String) -> some View {

@@ -137,6 +137,15 @@ private struct GuideSection: View {
                 Text("4 mesures pour rien").tag(4)
             }
             Toggle("Clics pendant le morceau", isOn: $preferences.value.clicksWhileGuiding)
+            if reader.score?.timing == nil, reader.repeatCount > 0 {
+                Toggle(isOn: $preferences.value.playRepeats) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Jouer les reprises")
+                        Text("\(plural(reader.repeatCount, "trouvée", "trouvées")). Les 1re et 2e fois ne sont pas distinguées.").font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+                .onChange(of: preferences.value.playRepeats) { _, _ in reader.growGuide() }
+            }
             if reader.score?.timing == nil, let page {
                 let count = reader.measureCount(on: page)
                 Stepper(value: Binding(get: { count }, set: { reader.setMeasureCount($0, on: page) }), in: 0...120) {

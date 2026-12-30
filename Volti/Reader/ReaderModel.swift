@@ -47,6 +47,7 @@ final class ReaderModel: Identifiable, StageDelegate {
     var mode: Mode = .reading
     var panel: ReaderPanel?
     var isLocked = false
+    var isPickingTab = false
     var autoScroll = false { didSet { rolling?.autoScroll = autoScroll ? app.preferences.value.scrollSpeed : 0 } }
 
     /// Suivi au métronome en cours, et temps restants avant de jouer.
@@ -475,10 +476,20 @@ final class ReaderModel: Identifiable, StageDelegate {
             let steps = TempoGuide.steps(from: timing, beatsPerBar: beats) { source in pages.first { $0.source == source && $0.rotation == 0 }?.id }
             if !steps.isEmpty { return steps }
         }
-        return pages.flatMap { page in
-            TempoGuide.measures(in: bands[page.id] ?? [], count: score.bars[page.id.uuidString]).map { .init(page: page.id, rect: $0, beats: Double(beats)) }
+        var steps: [TempoGuide.Step] = [], opens = Set<Int>(), closes = Set<Int>()
+        for page in pages {
+            let lines = bands[page.id] ?? [], count = score.bars[page.id.uuidString], past = steps.count
+            let signs = TempoGuide.repeats(in: lines, count: count)
+            opens.formUnion(signs.opens.map { $0 + past })
+            closes.formUnion(signs.closes.map { $0 + past })
+            steps += TempoGuide.measures(in: lines, count: count).map { .init(page: page.id, rect: $0, beats: Double(beats)) }
         }
+        guard app.preferences.value.playRepeats else { return steps }
+        return TempoGuide.order(count: steps.count, opens: opens, closes: closes).map { steps[$0] }
     }
+
+    /// Reprises trouvées dans le PDF.
+    var repeatCount: Int { pages.reduce(0) { $0 + TempoGuide.repeats(in: bands[$1.id] ?? [], count: score?.bars[$1.id.uuidString]).closes.count } }
 
     func toggleGuide() { if guide == nil { startGuide() } else { stopGuide() } }
 
@@ -521,7 +532,7 @@ final class ReaderModel: Identifiable, StageDelegate {
     }
 
     /// Les pages d'un gros recueil finissent d'être analysées, ou l'on a corrigé un compte.
-    private func growGuide() {
+    func growGuide() {
         guard let guide else { return }
         let steps = guideSteps()
         if let more = guide.moved(to: steps) { self.guide = more } else if let same = steps.firstIndex(where: { $0.page == guide.steps[guideStep].page }) {
@@ -585,8 +596,10 @@ final class ReaderModel: Identifiable, StageDelegate {
         guard !isLocked else { return }
         if let guide {
             // Pendant le suivi au métronome : reprendre à la mesure touchée, sur le prochain premier temps.
+            // La ligne la plus proche du doigt, puis, dans une reprise, le passage le plus proche de l'instant présent.
+            func distance(_ i: Int) -> Double { abs(guide.steps[i].rect.y + guide.steps[i].rect.height / 2 - p.y) * 10_000 + Double(abs(i - guideStep)) * 0.01 }
             guard let i = guide.steps.indices.filter({ guide.steps[$0].page == page && guide.steps[$0].rect.x <= p.x && p.x <= guide.steps[$0].rect.x + guide.steps[$0].rect.width })
-                .min(by: { abs(guide.steps[$0].rect.y + guide.steps[$0].rect.height / 2 - p.y) < abs(guide.steps[$1].rect.y + guide.steps[$1].rect.height / 2 - p.y) }) else { return }
+                .min(by: { distance($0) < distance($1) }) else { return }
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             self.guide?.jump(to: i, at: app.metronome.position, beatsPerBar: app.metronome.beat.beatsPerBar)
             followed = nil

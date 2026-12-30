@@ -2,7 +2,7 @@
 
 Lecteur de partitions gratuit pour iPad : lire, annoter au stylet, préparer des setlists, tourner les pages à la pédale. Le nom vient de *volti subito*, « tourne vite ».
 
-> Deuxième version, essayée seulement sur un iPad simulé. À vérifier sur un vrai iPad : Apple Pencil, pédale, micro, caméra.
+> Troisième version, essayée seulement sur un iPad simulé. À vérifier sur un vrai iPad : Apple Pencil, pédale, micro, caméra, MIDI, iPad reliés.
 
 Le fichier à installer est `resultats/Volti.ipa`.
 
@@ -44,11 +44,39 @@ Une partition corrigée remplace l'ancienne et garde tes annotations. Elles ne s
 
 Avec la synchronisation, colle le lien de dépôt quand le script le demande : tout arrive seul sur l'iPad.
 
+## Suivre au métronome, avec n'importe quel PDF
+
+Touche ▶ en haut du lecteur. Volti trouve les barres de mesure dans le PDF, compte une mesure pour rien, puis éclaire chaque mesure et tourne les pages au tempo.
+
+- Un appui long sur une mesure y reprend, sur le prochain premier temps.
+- Les barres de reprise sont jouées. Les 1re et 2e fois ne sont pas distinguées.
+- Dans le panneau du métronome : tempo, décompte, clics pendant le morceau ou seulement avant.
+- Si une page est mal lue, corrige son nombre de mesures au même endroit.
+- Un changement de mesure en cours de morceau n'est pas reconnu : tous les temps sont comptés comme au début.
+
+## Recueils
+
+- Le sommaire d'un PDF devient des signets à l'import, et chaque morceau se trouve par la recherche.
+- Sans sommaire, importe un index (CSV ou texte : titre et numéro de page) dans Pages, Signets. Règle le décalage si les numéros imprimés ne suivent pas ceux du PDF.
+- Un signet peut devenir une partition à part. À l'inverse, sélectionne plusieurs partitions pour les fusionner.
+
+## Relier des iPad
+
+Outils, **Relier des iPad** : l'un dirige, les autres ouvrent la même partition et tournent avec lui, sans Internet. Côte à côte, deux iPad peuvent former un livre ouvert. Une partition absente est envoyée par l'iPad qui dirige.
+
 ## Façons de lire
 
 - **Demi-page** : la coupure se place seule entre deux systèmes. Tu peux la régler dans Affichage.
 - **Défilement** : la pédale s'arrête toujours au début d'un système.
 - **Ruban** : tous les systèmes bout à bout, en grand, sans tourner de page. Il faut des portées bien visibles ; sinon la page entière s'affiche.
+
+## Corbeille
+
+Une partition supprimée reste 30 jours dans la corbeille, avec ses annotations.
+
+## MIDI
+
+Réglages, MIDI : associe une touche ou une pédale à une action. Dans la fiche d'une partition, un numéro de programme choisit le son du clavier à l'ouverture.
 
 ## Mon travail
 

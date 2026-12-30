@@ -58,7 +58,7 @@ async function route(request, env, url) {
 
   if (method === "GET" && pathname === "/v1/library") {
     const [records, files] = await env.DB.batch([
-      env.DB.prepare("SELECT COUNT(*) AS n FROM records WHERE lib = ?1 AND id LIKE 'score/%' AND body IS NOT NULL").bind(lib.id),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM records WHERE lib = ?1 AND id LIKE 'score/%' AND body IS NOT NULL AND body NOT LIKE '%\"deletedAt\":%'").bind(lib.id),
       env.DB.prepare("SELECT COUNT(DISTINCT hash) AS n, COALESCE(SUM(bytes), 0) AS bytes FROM files WHERE lib = ?1").bind(lib.id),
     ]);
     return json({ name: lib.name, owner: !!lib.owner, scores: records.results[0].n, files: files.results[0].n, bytes: files.results[0].bytes });

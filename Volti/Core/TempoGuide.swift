@@ -112,6 +112,31 @@ struct TempoGuide: Equatable, Sendable {
         }
     }
 
+    /// Mesures d'une page qui commencent, ou finissent, par une barre de reprise. Rangs dans `measures(in:)`.
+    static func repeats(in bands: [SystemBand], count: Int? = nil) -> (opens: Set<Int>, closes: Set<Int>) {
+        let found = bands.map { max($0.bars.count - 1, 0) }
+        // Un compte corrigé à la main, ou une ligne illisible : les rangs ne correspondent plus.
+        guard !found.contains(0), count == nil || count == found.reduce(0, +) else { return ([], []) }
+        var opens = Set<Int>(), closes = Set<Int>(), past = 0
+        for (band, n) in zip(bands, found) {
+            opens.formUnion(band.opens.map { $0 + past })
+            closes.formUnion(band.closes.map { $0 + past })
+            past += n
+        }
+        return (opens, closes)
+    }
+
+    /// L'ordre joué, chaque reprise faite une fois. Les 1re et 2e fois ne sont pas distinguées.
+    static func order(count: Int, opens: Set<Int>, closes: Set<Int>) -> [Int] {
+        var order: [Int] = [], start = 0
+        for i in 0..<max(count, 0) {
+            if opens.contains(i) { start = i }
+            order.append(i)
+            if closes.contains(i) { order.append(contentsOf: start...i); start = i + 1 }
+        }
+        return order
+    }
+
     /// Les mesures d'une partition MuseScore, reprises dépliées.
     /// - Parameter page: page affichée pour une page du PDF, `nil` si elle a été retirée.
     static func steps(from timing: ScoreTiming, beatsPerBar: Int, page: (Int) -> UUID?) -> [Step] {

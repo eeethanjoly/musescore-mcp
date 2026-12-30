@@ -72,6 +72,8 @@ struct Preferences: Codable, Equatable, Sendable {
     var countIn = 1
     /// Pendant le suivi, le métronome sonne toujours, ou seulement au décompte.
     var clicksWhileGuiding = true
+    /// Refaire les passages entre barres de reprise trouvées dans le PDF.
+    var playRepeats = true
     var tool = SavedTool()
     var stamps: [CustomStamp] = []
 
@@ -113,6 +115,7 @@ struct Preferences: Codable, Equatable, Sendable {
         visualBeat = c.or(.visualBeat, d.visualBeat)
         countIn = min(max(c.or(.countIn, d.countIn), 0), 4)
         clicksWhileGuiding = c.or(.clicksWhileGuiding, d.clicksWhileGuiding)
+        playRepeats = c.or(.playRepeats, d.playRepeats)
         midi = c.or(.midi, d.midi)
         midiChannel = min(max(c.or(.midiChannel, d.midiChannel), 1), 16)
         tool = c.or(.tool, d.tool)

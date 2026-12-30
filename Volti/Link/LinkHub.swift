@@ -21,7 +21,12 @@ final class LinkHub: NSObject {
     /// Le PDF de la partition ouverte, si c'est bien celle qu'on demande.
     @ObservationIgnored var fileFor: (UUID) -> URL? = { _ in nil }
 
-    @ObservationIgnored private let me = MCPeerID(displayName: String(UIDevice.current.name.prefix(30)))
+    @ObservationIgnored private let me: MCPeerID = {
+        // Au-delà de 63 octets, le système refuse le nom.
+        var name = UIDevice.current.name
+        while name.utf8.count > 60 { name.removeLast() }
+        return MCPeerID(displayName: name.isEmpty ? "iPad" : name)
+    }()
     @ObservationIgnored private var session: MCSession?
     @ObservationIgnored private var advertiser: MCNearbyServiceAdvertiser?
     @ObservationIgnored private var browser: MCNearbyServiceBrowser?

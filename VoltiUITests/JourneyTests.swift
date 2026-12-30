@@ -264,7 +264,9 @@ final class JourneyTests: XCTestCase {
         openPrelude()
         app.buttons["metronome"].firstMatch.tap(); settle(1.5)
         shot("36-metronome-suivi")
-        XCTAssertTrue(app.staticTexts["15 mesures sur cette page"].exists, "les mesures du PDF sont trouvées")
+        app.swipeUp(); settle(1)
+        shot("36b-metronome-mesures")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '15 mesures sur cette page'")).firstMatch.exists, "les mesures du PDF sont trouvées")
         app.buttons["OK"].firstMatch.tap(); settle()
         app.buttons["suivre-metronome"].tap(); settle(0.35)
         shot("37-decompte")
@@ -294,8 +296,12 @@ final class JourneyTests: XCTestCase {
         app.navigationBars["Fusionner"].buttons["Fusionner"].tap()
         let merged = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Audition'")).firstMatch
         XCTAssertTrue(merged.waitForExistence(timeout: 15), "le recueil fusionné apparaît"); settle(1.5)
-        merged.press(forDuration: 1); settle()
-        app.buttons["Supprimer"].firstMatch.tap(); settle()
+        merged.press(forDuration: 1.4)
+        let remove = app.buttons["Supprimer"].firstMatch
+        _ = remove.waitForExistence(timeout: 6)
+        shot("40b-menu-partition")
+        remove.tap(); settle(1.2)
+        shot("40c-supprimer")
         app.buttons.matching(identifier: "Supprimer").allElementsBoundByIndex.last(where: \.isHittable)?.tap(); settle(1)
         let trash = app.staticTexts["Corbeille"].firstMatch
         XCTAssertTrue(trash.waitForExistence(timeout: 5))
@@ -310,6 +316,7 @@ final class JourneyTests: XCTestCase {
         openPrelude()
         app.buttons["plus"].tap()
         app.buttons["Ouvrir une autre partition à côté…"].tap(); settle(1.2)
+        shot("41b-choisir-onglet")
         app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Menuet'")).allElementsBoundByIndex.last(where: \.isHittable)?.tap(); settle()
         app.buttons["Ajouter"].firstMatch.tap(); settle(2)
         shot("42-onglets")
@@ -334,6 +341,16 @@ final class JourneyTests: XCTestCase {
         tapPage(0.5, 0.5); settle(1)
         tapPage(0.2, 0.62); settle(1)
         shot("45-tampon-pose")
+    }
+
+    func test14SecondWindow() {
+        launch("-exemples")
+        openPrelude()
+        app.buttons["plus"].tap(); settle()
+        shot("46-menu-plus")
+        app.buttons["Ouvrir dans une nouvelle fenêtre"].tap(); settle(4)
+        shot("47-deux-fenetres")
+        XCTAssertEqual(app.state, .runningForeground)
     }
 
     func test10Practice() {

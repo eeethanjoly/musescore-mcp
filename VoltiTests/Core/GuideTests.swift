@@ -35,6 +35,17 @@ struct BarTests {
         }
     }
 
+    @Test("barres de reprise", arguments: [1, 2]) func repeatSigns(staves: Int) throws {
+        var p = page(bars: [260, 430, 640, 838], staves: staves)
+        for s in 0..<staves { for row in [12, 20] { for dy in -1...1 { for dx in -1...1 {
+            p.dot(268 + dx, Double(150 + s * 70 + row + dy), slope: 0)
+            p.dot(632 + dx, Double(450 + s * 70 + row + dy), slope: 0)
+        } } } }
+        let bands = SystemFinder.detect(pixels: p.pixels, width: p.width, height: p.height)
+        try #require(bands.count == 3 && bands[0].bars.count == 5)
+        #expect(bands.map(\.opens) == [[1], [], []] && bands.map(\.closes) == [[], [2], []])
+    }
+
     @Test("une double barre ne compte qu'une fois") func double() throws {
         let p = page(bars: [300, 306, 560, 838], staves: 2)
         let bands = SystemFinder.detect(pixels: p.pixels, width: p.width, height: p.height)
@@ -94,6 +105,16 @@ struct TempoGuideTests {
         #expect(ten.count == 10 && ten.filter { $0.y < 0.3 }.count == 4)
         #expect(abs(ten[1].x - 0.3) < 0.001)
         #expect(TempoGuide.measures(in: []).isEmpty)
+    }
+
+    @Test("reprises trouvées dans le PDF") func repeats() {
+        #expect(TempoGuide.order(count: 5, opens: [1], closes: [2]) == [0, 1, 2, 1, 2, 3, 4])
+        #expect(TempoGuide.order(count: 4, opens: [], closes: [1, 3]) == [0, 1, 0, 1, 2, 3, 2, 3], "sans barre d'ouverture, on repart du début de la section")
+        #expect(TempoGuide.order(count: 2, opens: [0], closes: []) == [0, 1] && TempoGuide.order(count: 0, opens: [], closes: []).isEmpty)
+        let a = SystemBand(top: 0, bottom: 0.2, staffTop: 0.05, staffBottom: 0.15, bars: [0.1, 0.5, 0.9], opens: [1])
+        let b = SystemBand(top: 0.2, bottom: 0.4, staffTop: 0.25, staffBottom: 0.35, bars: [0.1, 0.3, 0.6, 0.9], closes: [2])
+        #expect(TempoGuide.repeats(in: [a, b]) == ([1], [4]))
+        #expect(TempoGuide.repeats(in: [a, b], count: 7) == ([], []))
     }
 
     @Test("depuis MuseScore : reprises et levée") func museScore() throws {
