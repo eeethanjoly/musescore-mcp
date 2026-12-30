@@ -59,6 +59,7 @@ struct MetronomePanel: View {
                     Button { metronome.tap() } label: { Text("Taper le tempo").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
                 }
                 .controlSize(.large)
+                if let reader, reader.score != nil { GuideSection(reader: reader) }
                 VStack(spacing: 12) {
                     Stepper("Mesure à \(metronome.beat.beatsPerBar) temps", value: $metronome.beat.beatsPerBar, in: 1...12)
                     Picker("Subdivision", selection: $metronome.beat.subdivision) {
@@ -105,6 +106,57 @@ struct MetronomePanel: View {
             .buttonBorderShape(.circle)
             .buttonRepeatBehavior(.enabled)
             .accessibilityLabel(delta > 0 ? "Plus vite" : "Plus lent")
+    }
+}
+
+/// Suivre la partition au métronome : les mesures s'éclairent, les pages tournent seules.
+private struct GuideSection: View {
+    @Environment(AppModel.self) private var app
+    let reader: ReaderModel
+
+    private var page: PageRef? { reader.pages.indices.contains(reader.position.page) ? reader.pages[reader.position.page] : nil }
+
+    var body: some View {
+        @Bindable var preferences = app.preferences
+        VStack(alignment: .leading, spacing: 12) {
+            Button {
+                if reader.guide == nil { reader.startGuide(); if reader.guide != nil { reader.panel = nil } } else { reader.stopGuide() }
+            } label: {
+                Label(reader.guide == nil ? "Suivre la partition" : "Arrêter de suivre", systemImage: reader.guide == nil ? "text.line.first.and.arrowtriangle.forward" : "stop.fill").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.large)
+            .accessibilityIdentifier("suivre-partition")
+            Text("Volti éclaire chaque mesure et tourne les pages au tempo. Garde le doigt sur une mesure pour y reprendre.")
+                .font(.footnote).foregroundStyle(.secondary)
+            Picker("Décompte", selection: $preferences.value.countIn) {
+                Text("Sans décompte").tag(0)
+                Text("1 mesure pour rien").tag(1)
+                Text("2 mesures pour rien").tag(2)
+                Text("4 mesures pour rien").tag(4)
+            }
+            Toggle("Clics pendant le morceau", isOn: $preferences.value.clicksWhileGuiding)
+            if reader.score?.timing == nil, let page {
+                let count = reader.measureCount(on: page)
+                Stepper(value: Binding(get: { count }, set: { reader.setMeasureCount($0, on: page) }), in: 0...120) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("\(count) mesures sur cette page").monospacedDigit()
+                        if reader.score?.bars[page.id.uuidString] != nil {
+                            Button("Revenir au compte trouvé") { reader.setMeasureCount(nil, on: page) }.font(.footnote)
+                        } else {
+                            Text("Trouvées dans le PDF. Corrige si besoin.").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .accessibilityIdentifier("mesures-page")
+            }
+        }
+        .padding(16)
+        .background(Color.crayonBleu.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+        .onChange(of: preferences.value.clicksWhileGuiding) { _, on in
+            guard let guide = reader.guide else { return }
+            app.metronome.silentFrom = on ? nil : guide.origin
+        }
     }
 }
 

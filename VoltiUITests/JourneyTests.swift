@@ -259,6 +259,52 @@ final class JourneyTests: XCTestCase {
         shot("34-demi-page-automatique")
     }
 
+    func test11GuideOnPlainPDF() {
+        launch("-exemples", "-sans-minutage")
+        openPrelude()
+        app.buttons["metronome"].firstMatch.tap(); settle(1.5)
+        shot("36-metronome-suivi")
+        XCTAssertTrue(app.staticTexts["15 mesures sur cette page"].exists, "les mesures du PDF sont trouvées")
+        app.buttons["OK"].firstMatch.tap(); settle()
+        app.buttons["suivre-metronome"].tap(); settle(0.35)
+        shot("37-decompte")
+        settle(4)
+        shot("38-suivi-metronome")
+        let turned = expectation(for: NSPredicate(format: "label == '2 / 3'"), evaluatedWith: counter)
+        wait(for: [turned], timeout: 60)
+        settle(1)
+        shot("39-suivi-metronome-tourne")
+        app.buttons["fin-suivi-metronome"].tap(); settle()
+        XCTAssertFalse(app.buttons["fin-suivi-metronome"].exists)
+    }
+
+    func test12TrashAndMerge() {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch("-exemples")
+        settle(3)
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Prélude'")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        app.buttons["Affichage"].firstMatch.tap(); settle()
+        app.buttons["Sélectionner"].tap(); settle()
+        app.buttons["Toutes"].tap(); settle()
+        app.buttons["Fusionner"].firstMatch.tap(); settle(1.5)
+        shot("40-fusionner")
+        let title = app.textFields["Titre du recueil"]
+        title.tap(); title.typeText("Audition")
+        app.navigationBars["Fusionner"].buttons["Fusionner"].tap()
+        let merged = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Audition'")).firstMatch
+        XCTAssertTrue(merged.waitForExistence(timeout: 15), "le recueil fusionné apparaît"); settle(1.5)
+        merged.press(forDuration: 1); settle()
+        app.buttons["Supprimer"].firstMatch.tap(); settle()
+        app.buttons.matching(identifier: "Supprimer").allElementsBoundByIndex.last(where: \.isHittable)?.tap(); settle(1)
+        let trash = app.staticTexts["Corbeille"].firstMatch
+        XCTAssertTrue(trash.waitForExistence(timeout: 5))
+        trash.tap(); settle(1.5)
+        shot("41-corbeille")
+        app.buttons["Récupérer"].firstMatch.tap(); settle(1)
+        XCTAssertTrue(app.staticTexts["La corbeille est vide"].exists)
+    }
+
     func test10Practice() {
         XCUIDevice.shared.orientation = .landscapeLeft
         launch("-exemples", "-travail")

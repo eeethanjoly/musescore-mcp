@@ -4,7 +4,7 @@ import UIKit
 
 /// Ce qu'une touche de pédale ou de clavier peut déclencher.
 enum PedalAction: String, Codable, CaseIterable, Identifiable, Sendable {
-    case none, next, previous, nextPiece, previousPiece, firstPage, metronome, playPause, controls
+    case none, next, previous, nextPiece, previousPiece, firstPage, metronome, playPause, controls, guide
 
     var id: String { rawValue }
 
@@ -19,6 +19,7 @@ enum PedalAction: String, Codable, CaseIterable, Identifiable, Sendable {
         case .metronome: "Métronome marche / arrêt"
         case .playPause: "Audio lecture / pause"
         case .controls: "Afficher les commandes"
+        case .guide: "Suivre au métronome"
         }
     }
 }
@@ -48,6 +49,9 @@ struct Preferences: Codable, Equatable, Sendable {
 
     /// Touche (code HID du clavier) → action.
     var pedal: [Int: PedalAction] = Preferences.defaultPedal
+    /// Geste MIDI (« note60 », « cc64 »…) → action.
+    var midi: [String: PedalAction] = [:]
+    var midiChannel = 1
     var face: FaceGesture = .off
     var faceSensitivity = 0.5
 
@@ -57,6 +61,10 @@ struct Preferences: Codable, Equatable, Sendable {
     var clickSound = 0
     var clickVolume = 0.8
     var visualBeat = true
+    /// Mesures pour rien avant de suivre la partition.
+    var countIn = 1
+    /// Pendant le suivi, le métronome sonne toujours, ou seulement au décompte.
+    var clicksWhileGuiding = true
     var tool = SavedTool()
 
     var librarySort: LibrarySort = .title
@@ -95,6 +103,10 @@ struct Preferences: Codable, Equatable, Sendable {
         clickSound = c.or(.clickSound, d.clickSound)
         clickVolume = min(max(c.or(.clickVolume, d.clickVolume), 0), 1)
         visualBeat = c.or(.visualBeat, d.visualBeat)
+        countIn = min(max(c.or(.countIn, d.countIn), 0), 4)
+        clicksWhileGuiding = c.or(.clicksWhileGuiding, d.clicksWhileGuiding)
+        midi = c.or(.midi, d.midi)
+        midiChannel = min(max(c.or(.midiChannel, d.midiChannel), 1), 16)
         tool = c.or(.tool, d.tool)
         librarySort = c.or(.librarySort, d.librarySort)
         libraryAsList = c.or(.libraryAsList, d.libraryAsList)

@@ -109,6 +109,8 @@
 	<string>Pour scanner des partitions sur papier et, si tu l'actives, tourner les pages d'un geste du visage. Aucune image n'est envoyée.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Pour l'accordeur et pour t'enregistrer quand tu répètes. Le son reste sur cet appareil.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Volti relie les claviers et pédaliers MIDI Bluetooth.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Pour recevoir les PDF que ton ordinateur envoie en Wi-Fi.</string>
 </dict>

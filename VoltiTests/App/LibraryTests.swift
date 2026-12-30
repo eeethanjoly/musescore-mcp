@@ -63,6 +63,50 @@ struct LibraryTests {
         #expect(library.scores[id]?.pages.count == 2)
     }
 
+    @Test("fusionner puis extraire garde pages, annotations et signets") func assembling() async throws {
+        let library = try library(), importer = Importer(library: library)
+        let a = try #require(try await importer.add(try Fixture.pdf(pages: 2), name: "Aria.pdf"))
+        let b = try #require(try await importer.add(try Fixture.pdf(pages: 3), name: "Bourrée.pdf"))
+        let source = try #require(library.scores[b])
+        library.save(LayerContent(stamps: [Stamp(kind: .text("ici"), x: 10, y: 10, size: 12)]), score: b, page: source.pages[2].id, layer: source.layers[0].id)
+        library.update(b) { $0.pages.swapAt(0, 1); $0.pages.insert(PageRef(source: nil), at: 0); $0.links = [JumpLink(page: $0.pages[1].id, x: 0.5, y: 0.5, target: $0.pages[3].id)] }
+
+        let both = try await Assembler(library: library).merge([a, b], title: "Suite")
+        #expect(both.pages.map(\.source) == [0, 1, nil, 2, 3, 4] && both.sourceCount == 5)
+        #expect(both.bookmarks.map(\.title) == ["Aria", "Bourrée"] && both.range(of: both.bookmarks[1]) == 2...5)
+        #expect(both.links.first?.target == both.pages[5].id)
+        #expect(library.layerContent(score: both.id, page: both.pages[5].id, layer: both.layers[0].id).stamps.count == 1)
+        // La barre du bas mesure 20 points par page : on reconnaît la page 2 de la Bourrée, passée en premier.
+        let opened = try #require(ScoreDocument(url: library.blobs.url(both.file)))
+        #expect(opened.pageCount == 5)
+        let image = try #require(await opened.render(.init(source: 2, rotation: 0, region: .full, pixelWidth: 300, paper: .white)))
+        #expect(try Fixture.luminance(image, 130 / 300, 375 / 400) < 0.3 && Fixture.luminance(image, 150 / 300, 375 / 400) > 0.7)
+
+        let alone = try await Assembler(library: library).extract(both.bookmarks[1], from: both.id)
+        #expect(alone.title == "Bourrée" && alone.pages.count == 4 && alone.sourceCount == 3 && alone.bookmarks.isEmpty)
+        #expect(library.layerContent(score: alone.id, page: alone.pages[3].id, layer: alone.layers[0].id).stamps.count == 1)
+        #expect(library.scores.count == 4, "les originaux restent")
+    }
+
+    @Test("le sommaire d'un recueil devient des signets") func outline() async throws {
+        let document = try #require(PDFDocument(url: try Fixture.pdf(pages: 4)))
+        let root = PDFOutline()
+        for (i, (title, page)) in [("Allemande", 0), ("Gigue", 2)].enumerated() {
+            let node = PDFOutline()
+            node.label = title
+            node.destination = PDFDestination(page: try #require(document.page(at: page)), at: .zero)
+            root.insertChild(node, at: i)
+        }
+        document.outlineRoot = root
+        let url = try Fixture.folder().appendingPathComponent("Suites.pdf")
+        #expect(document.write(to: url))
+        let library = try library()
+        let id = try #require(try await Importer(library: library).add(url))
+        let score = try #require(library.scores[id])
+        #expect(score.bookmarks.map(\.title) == ["Allemande", "Gigue"] && score.range(of: score.bookmarks[0]) == 0...1)
+        #expect(library.find(.all, text: "gigue", sort: .title).count == 1, "un morceau du recueil se retrouve par la recherche")
+    }
+
     @Test("tout est encore là après un redémarrage") func persistence() async throws {
         let root = try Fixture.folder()
         let first = try library(root)
@@ -80,6 +124,17 @@ struct LibraryTests {
         #expect(second.layerContent(score: id, page: page, layer: layer).stamps.count == 1)
         #expect(second.local[id] != nil)
         second.delete(scores: [id])
+        #expect(second.scores.isEmpty && second.trash[id] != nil && second.setlists[list.id]?.entries.count == 1)
+        let third = try library(root)
+        #expect(third.scores.isEmpty && third.hasAnnotations(id), "la corbeille survit au redémarrage, annotations comprises")
+        third.restore([id])
+        #expect(third.scores[id] == first.scores[id])
+        third.delete(scores: [id])
+        third.emptyOldTrash()
+        #expect(third.trash[id] != nil)
+        third.emptyOldTrash(now: Date().addingTimeInterval(31 * 86_400))
+        #expect(third.trash.isEmpty && !third.hasAnnotations(id))
+        second.erase([id])
         #expect(second.setlists[list.id]?.entries.isEmpty == true)
         #expect(!second.hasAnnotations(id))
         #expect(try library(root).scores.isEmpty)

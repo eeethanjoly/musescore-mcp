@@ -186,7 +186,7 @@ struct Importer {
         }
     }
 
-    private struct Prepared: Sendable { var file: FileRef; var pages: Int; var title: String?; var author: String? }
+    private struct Prepared: Sendable { var file: FileRef; var pages: Int; var title: String?; var author: String?; var outline: [IndexEntry] = [] }
 
     private func store(_ p: Prepared, fileName: String) -> UUID? {
         guard library.score(withFile: p.file.hash) == nil else { return nil }
@@ -198,6 +198,8 @@ struct Importer {
         }
         if score.composer.isEmpty, let author = p.author, author.count < 60, author.contains(" ") { score.composer = author }
         score.reconcilePages(pdfPageCount: p.pages)
+        // Un recueil arrive avec son sommaire : il devient des signets, trouvables dans la recherche.
+        if p.outline.count > 1 { score.addBookmarks(p.outline) }
         library.save(score)
         return score.id
     }
@@ -233,6 +235,7 @@ struct Importer {
             return t
         }
         let title = text(.titleAttribute), author = text(.authorAttribute)
+        let outline = PDFOutlineReader.entries(of: document)
         // Les notes faites dans une autre app (Aperçu, GoodNotes…) sont fondues dans la page : elles restent visibles.
         let hasNotes = (0..<document.pageCount).contains { i in
             document.page(at: i)?.annotations.contains { $0.type != "Link" && $0.type != "Popup" } ?? false
@@ -241,10 +244,10 @@ struct Importer {
             let flat = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".pdf")
             defer { try? FileManager.default.removeItem(at: flat) }
             if document.write(to: flat, withOptions: [.burnInAnnotationsOption: true]), CGPDFDocument(flat as CFURL)?.numberOfPages == document.pageCount {
-                return Prepared(file: try blobs.add(fileAt: flat, ext: "pdf"), pages: document.pageCount, title: title, author: author)
+                return Prepared(file: try blobs.add(fileAt: flat, ext: "pdf"), pages: document.pageCount, title: title, author: author, outline: outline)
             }
         }
-        return Prepared(file: try blobs.add(fileAt: url, ext: "pdf"), pages: document.pageCount, title: title, author: author)
+        return Prepared(file: try blobs.add(fileAt: url, ext: "pdf"), pages: document.pageCount, title: title, author: author, outline: outline)
     }
 
     /// Des photos deviennent un PDF, une image par page, à la largeur d'une feuille A4.

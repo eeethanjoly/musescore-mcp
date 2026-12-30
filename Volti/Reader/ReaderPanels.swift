@@ -227,6 +227,12 @@ struct PagesPanel: View {
     @State private var tab = 0
     @State private var naming: PageRef?
     @State private var name = ""
+    @State private var picksIndex = false
+    @State private var index: FoundIndex?
+    @State private var splitting = false
+    @State private var working = false
+
+    private struct FoundIndex: Identifiable { let id = UUID(); var entries: [IndexEntry]; var canShift: Bool }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -245,6 +251,13 @@ struct PagesPanel: View {
             }
         }
         .navigationTitle("Pages")
+        .fileImporter(isPresented: $picksIndex, allowedContentTypes: [.commaSeparatedText, .tabSeparatedText, .plainText, .text]) { result in
+            if case let .success(url) = result { readIndex(url) }
+        }
+        .sheet(item: $index) { IndexSheet(reader: reader, entries: $0.entries, canShift: $0.canShift).environment(app) }
+        .confirmationDialog("Découper ce recueil ?", isPresented: $splitting, titleVisibility: .visible) {
+            Button("Créer \(plural(reader.score?.bookmarks.count ?? 0, "partition", "partitions"))") { extract(reader.score?.bookmarks ?? []) }
+        } message: { Text("Chaque signet devient une partition à part, avec tes annotations. Le recueil reste tel quel.") }
         .alert("Nouveau signet", isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } }), presenting: naming) { page in
             TextField("Trio, reprise, n° 12…", text: $name)
             Button("Annuler", role: .cancel) {}
@@ -301,6 +314,7 @@ struct PagesPanel: View {
                         Button("Finit à la page affichée", systemImage: "arrow.down.to.line") {
                             app.library.update(score.id) { s in if let i = s.bookmarks.firstIndex(where: { $0.id == mark.id }) { s.bookmarks[i].endPage = here.id } }
                         }
+                        Button("En faire une partition à part", systemImage: "doc.badge.plus") { extract([mark]) }.disabled(working)
                         Menu("Ajouter à une setlist") {
                             ForEach(app.library.sortedSetlists) { list in
                                 Button(list.title) {
@@ -317,16 +331,53 @@ struct PagesPanel: View {
                 name = ""
                 if reader.pages.indices.contains(reader.position.page) { naming = reader.pages[reader.position.page] }
             }
+            Section("Recueil") {
+                Button("Lire le sommaire du PDF", systemImage: "list.bullet.indent") { readOutline() }
+                Button("Importer un index (CSV ou texte)…", systemImage: "tablecells") { picksIndex = true }
+                Button("Découper en partitions séparées…", systemImage: "scissors") { splitting = true }.disabled(working || (reader.score?.bookmarks.count ?? 0) < 2)
+            }
         }
         .overlay(alignment: .bottom) {
-            Text("Dans un recueil, un signet peut couvrir plusieurs pages et s'ajouter seul à une setlist : garde le doigt dessus.")
-                .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(20)
+            if reader.score?.bookmarks.isEmpty == true { Text("Dans un recueil, un signet peut couvrir plusieurs pages et s'ajouter seul à une setlist : garde le doigt dessus.")
+                .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(20) }
         }
     }
 
     private func pages(of mark: Bookmark) -> String {
         guard let score = reader.score, let r = score.range(of: mark) else { return "" }
         return mark.endPage == nil ? "p. \(r.lowerBound + 1)" : "p. \(r.lowerBound + 1) à \(r.upperBound + 1)"
+    }
+
+    private func readOutline() {
+        guard let file = reader.score?.file else { return }
+        Task {
+            let entries = await PDFOutlineReader.entries(at: app.library.blobs.url(file))
+            if entries.isEmpty { app.say("Ce PDF n'a pas de sommaire. Tu peux importer un index à la place.") } else { index = FoundIndex(entries: entries, canShift: false) }
+        }
+    }
+
+    private func readIndex(_ url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url), let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1252) else {
+            app.say("Ce fichier est illisible.", tone: .problem)
+            return
+        }
+        let entries = IndexFile.read(text)
+        if entries.isEmpty { app.say("Aucun titre suivi d'un numéro de page dans ce fichier.", tone: .problem) } else { index = FoundIndex(entries: entries, canShift: true) }
+    }
+
+    private func extract(_ marks: [Bookmark]) {
+        guard let id = reader.score?.id, !marks.isEmpty else { return }
+        working = true
+        reader.persist()
+        Task {
+            defer { working = false }
+            do {
+                for mark in marks { _ = try await Assembler(library: app.library).extract(mark, from: id) }
+                app.say(marks.count == 1 ? "« \(marks[0].title) » est dans ta bibliothèque" : plural(marks.count, "partition créée", "partitions créées"), tone: .success)
+            } catch { app.say(error.localizedDescription, tone: .problem) }
+        }
     }
 
     private func addBookmark(_ page: PageRef) {

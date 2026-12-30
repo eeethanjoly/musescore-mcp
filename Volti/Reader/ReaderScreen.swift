@@ -15,6 +15,7 @@ struct ReaderScreen: View {
         }
         .statusBarHidden(!model.isChromeVisible || model.isLocked)
         .persistentSystemOverlays(model.isChromeVisible ? .automatic : .hidden)
+        .overlay { CountIn(count: model.guideCount) }
         .overlay { BeatFrame(metronome: app.metronome, isOn: app.preferences.value.visualBeat) }
         .sheet(item: $model.panel) { panel in
             NavigationStack {
@@ -114,6 +115,7 @@ struct ReaderScreen: View {
                 TopBar(model: model)
                 Spacer()
                 if model.returnPage != nil { comeBack }
+                if model.guide != nil { GuideBar(model: model).padding(.bottom, 8) }
                 if model.isFollowing { FollowBar(model: model).padding(.bottom, 8) }
                 if !model.pages.isEmpty { BottomBar(model: model) }
             }
@@ -209,7 +211,10 @@ private struct TopBar: View {
             Spacer(minLength: 8)
             if model.score != nil {
                 HStack(spacing: 0) {
-                    if model.timedTrack != nil {
+                    if model.guide != nil || model.timedTrack == nil {
+                        BarButton(title: model.guide == nil ? "Suivre au métronome" : "Arrêter le suivi", systemImage: model.guide == nil ? "play.fill" : "stop.fill", isOn: model.guide != nil) { model.toggleGuide() }
+                            .accessibilityIdentifier("suivre-metronome")
+                    } else {
                         BarButton(title: "Suivre la musique", systemImage: model.isFollowing && app.player.isPlaying ? "pause.fill" : "play.fill", isOn: model.isFollowing) { model.toggleFollow() }
                             .accessibilityIdentifier("suivre")
                     }
@@ -356,6 +361,54 @@ private struct BottomBar: View {
     private func index(at x: CGFloat, width: CGFloat) -> Int {
         guard count > 1 else { return 0 }
         return min(max(Int((x / width * CGFloat(count - 1)).rounded()), 0), count - 1)
+    }
+}
+
+/// Le décompte, en grand, avant la première mesure.
+private struct CountIn: View {
+    let count: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            if let count {
+                Text("\(count)")
+                    .font(.system(size: 220, weight: .semibold, design: .serif))
+                    .monospacedDigit()
+                    .foregroundStyle(count == 1 ? Color.crayonRouge : .crayonBleu)
+                    .shadow(color: Color(uiColor: .systemBackground), radius: 24)
+                    .id(count)
+                    .transition(reduceMotion ? .opacity : .asymmetric(insertion: .scale(scale: 1.12).combined(with: .opacity), removal: .opacity))
+            }
+        }
+        .animation(.easeOut(duration: 0.16), value: count)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Les commandes du suivi au métronome : tempo, ligne en boucle.
+private struct GuideBar: View {
+    @Environment(AppModel.self) private var app
+    let model: ReaderModel
+
+    var body: some View {
+        HStack(spacing: 2) {
+            BarButton(title: "Plus lent", systemImage: "minus") { app.metronome.nudge(-2) }
+            Button { model.panel = .metronome } label: {
+                Text("♩ = \(Int(app.metronome.beat.bpm))").font(.subheadline.weight(.semibold)).monospacedDigit().frame(minWidth: 72, minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(PressedScale())
+            .accessibilityLabel("Tempo \(Int(app.metronome.beat.bpm)). Ouvrir le métronome.")
+            BarButton(title: "Plus vite", systemImage: "plus") { app.metronome.nudge(2) }
+            Divider().frame(height: 24).padding(.horizontal, 4)
+            BarButton(title: "Répéter cette ligne", systemImage: "repeat", isOn: model.isLooping) { model.toggleGuideLoop() }
+                .accessibilityIdentifier("boucle-metronome")
+            BarButton(title: "Arrêter le suivi", systemImage: "xmark") { model.stopGuide() }
+                .accessibilityIdentifier("fin-suivi-metronome")
+        }
+        .padding(.horizontal, 4)
+        .floatingBar(in: Capsule())
     }
 }
 

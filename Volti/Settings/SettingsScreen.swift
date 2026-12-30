@@ -20,6 +20,7 @@ struct SettingsScreen: View {
                 }
                 Section("Jouer") {
                     NavigationLink { HandsFreePanel() } label: { Label("Tourner sans les mains", systemImage: "hands.and.sparkles") }
+                    NavigationLink { MIDIPanel() } label: { Label("MIDI", systemImage: "pianokeys") }
                     Toggle(isOn: $preferences.value.keepAwake) { Label("Garder l'écran allumé", systemImage: "sun.max") }
                     Toggle(isOn: $preferences.value.animateTurns) { Label("Animer les pages", systemImage: "book.pages") }
                 }
@@ -95,7 +96,7 @@ struct HandsFreePanel: View {
         @Bindable var preferences = app.preferences
         Form {
             Section {
-                ForEach([PedalAction.next, .previous, .nextPiece, .previousPiece, .metronome, .playPause, .controls]) { action in
+                ForEach([PedalAction.next, .previous, .nextPiece, .previousPiece, .firstPage, .guide, .metronome, .playPause, .controls]) { action in
                     Button { learning = learning == action ? nil : action } label: {
                         HStack {
                             Text(action.label).foregroundStyle(Color.primary)

@@ -13,6 +13,8 @@ struct LocalScoreState: Codable, Equatable, Sendable {
 @MainActor @Observable
 final class Library {
     private(set) var scores: [UUID: Score] = [:]
+    /// Supprimées depuis moins de trente jours : encore récupérables, annotations comprises.
+    private(set) var trash: [UUID: Score] = [:]
     private(set) var setlists: [UUID: Setlist] = [:]
     private(set) var local: [UUID: LocalScoreState] = [:]
     /// Change quand l'encre d'une page est modifiée par la synchronisation.
@@ -42,7 +44,8 @@ final class Library {
         for id in store.ids(prefix: "score/") {
             if let data = store.read(id), let s = try? decoder.decode(Score.self, from: data) { loaded[s.id] = s }
         }
-        scores = loaded
+        scores = loaded.filter { $0.value.deletedAt == nil }
+        trash = loaded.filter { $0.value.deletedAt != nil }
         var lists: [UUID: Setlist] = [:]
         for id in store.ids(prefix: "setlist/") {
             if let data = store.read(id), let s = try? decoder.decode(Setlist.self, from: data) { lists[s.id] = s }
@@ -54,6 +57,7 @@ final class Library {
 
     func save(_ score: Score) {
         guard scores[score.id] != score else { return }
+        trash[score.id] = nil
         scores[score.id] = score
         write(RecordID.score(score.id), score)
     }
@@ -64,9 +68,38 @@ final class Library {
         save(s)
     }
 
+    /// Met à la corbeille. Rien n'est perdu : la partition garde aussi sa place dans les setlists.
     func delete(scores ids: Set<UUID>) {
         for id in ids {
+            guard var s = scores[id] else { continue }
+            s.deletedAt = Date().storable
             scores[id] = nil
+            trash[id] = s
+            write(RecordID.score(id), s)
+        }
+    }
+
+    func restore(_ ids: Set<UUID>) {
+        for id in ids {
+            guard var s = trash[id] else { continue }
+            s.deletedAt = nil
+            save(s)
+        }
+    }
+
+    static let trashDays = 30
+
+    /// Efface pour de bon ce qui attend depuis trente jours.
+    func emptyOldTrash(now: Date = Date()) {
+        let old = trash.values.filter { now.timeIntervalSince($0.deletedAt ?? now) > Double(Self.trashDays) * 86_400 }
+        if !old.isEmpty { erase(Set(old.map(\.id))) }
+    }
+
+    /// Efface pour toujours, ici et sur les autres appareils.
+    func erase(_ ids: Set<UUID>) {
+        for id in ids {
+            scores[id] = nil
+            trash[id] = nil
             local[id] = nil
             remove(RecordID.score(id))
             for ink in store.ids(prefix: RecordID.inkPrefix(score: id)) { remove(ink) }
@@ -100,6 +133,7 @@ final class Library {
         copy.duration = original.duration
         copy.timing = original.timing
         copy.kit = original.kit
+        copy.bars = original.bars
         for page in copy.pages {
             for layer in copy.layers {
                 if let data = store.read(RecordID.ink(score: id, page: page.id, layer: layer.id)) {
@@ -255,7 +289,10 @@ final class Library {
             let parts = id.split(separator: "/").map(String.init)
             guard parts.count >= 2, let uuid = UUID(uuidString: parts[1]) else { continue }
             switch parts[0] {
-            case "score": scores[uuid] = store.read(id).flatMap { try? decoder.decode(Score.self, from: $0) }
+            case "score":
+                let s = store.read(id).flatMap { try? decoder.decode(Score.self, from: $0) }
+                scores[uuid] = s?.deletedAt == nil ? s : nil
+                trash[uuid] = s?.deletedAt == nil ? nil : s
             case "setlist": setlists[uuid] = store.read(id).flatMap { try? decoder.decode(Setlist.self, from: $0) }
             case "ink": touchedInk = true
             default: break
@@ -272,7 +309,7 @@ final class Library {
     /// Supprime les fichiers qu'aucune partition n'utilise plus.
     func purgeUnusedFiles() {
         var used = Set<String>()
-        for s in scores.values { for ref in [s.file] + s.audio.map(\.file) + (s.kit.map { [$0] } ?? []) { used.insert("\(ref.hash).\(ref.ext)") } }
+        for s in Array(scores.values) + Array(trash.values) { for ref in [s.file] + s.audio.map(\.file) + (s.kit.map { [$0] } ?? []) { used.insert("\(ref.hash).\(ref.ext)") } }
         let directory = blobs.directory
         Task.detached(priority: .utility) {
             let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []

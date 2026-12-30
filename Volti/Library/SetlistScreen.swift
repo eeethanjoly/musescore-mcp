@@ -114,7 +114,7 @@ struct SetlistScreen: View {
             Button { note = entry } label: {
                 HStack(spacing: 14) {
                     Image(systemName: entry.score == nil ? "pause.circle" : "questionmark.circle").foregroundStyle(Color.crayonRouge).frame(width: 30, alignment: .trailing)
-                    Text(entry.score == nil ? (entry.note.isEmpty ? "Pause" : entry.note) : "Partition absente de cet appareil").italic()
+                    Text(entry.score == nil ? (entry.note.isEmpty ? "Pause" : entry.note) : (entry.score.map { app.library.trash[$0] != nil } == true ? "À la corbeille" : "Partition absente de cet appareil")).italic()
                     Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())

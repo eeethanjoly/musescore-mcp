@@ -198,6 +198,12 @@ struct Score: Codable, Hashable, Identifiable, Sendable {
     var origin: UUID?
     /// Paquet « .volti » déposé depuis le PC, à déballer sur l'iPad.
     var kit: FileRef?
+    /// Nombre de mesures donné à la main pour une page que l'analyse lit mal.
+    var bars: [String: Int] = [:]
+    /// Programme MIDI (1...128) : envoyé à l'ouverture, et qui ouvre la partition quand on le reçoit.
+    var program: Int?
+    /// À la corbeille depuis ce jour.
+    var deletedAt: Date?
 
     init(id: UUID = UUID(), title: String, composer: String = "", addedAt: Date = Date(), file: FileRef) {
         self.id = id
@@ -234,6 +240,9 @@ struct Score: Codable, Hashable, Identifiable, Sendable {
         timing = c.optional(.timing)
         kit = c.optional(.kit)
         origin = c.optional(.origin)
+        bars = c.or(.bars, [:])
+        program = c.optional(.program).map { min(max($0, 1), 128) }
+        deletedAt = c.optional(.deletedAt)
     }
 
     /// Le premier calque a le même identifiant sur tous les appareils, sans se concerter.

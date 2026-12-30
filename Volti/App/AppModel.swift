@@ -14,6 +14,9 @@ final class AppModel {
     let player = TrackPlayer()
     let recorder = PracticeRecorder()
     let faces = FaceTurner()
+    let midi = MIDIHub()
+    /// Celui qui répond aux raccourcis de Siri.
+    private(set) static weak var current: AppModel?
     @ObservationIgnored let thumbnails: Thumbnails
 
     var reader: ReaderModel?
@@ -36,6 +39,12 @@ final class AppModel {
         sync.onChange = { [weak self] in self?.remoteChanged($0) }
         player.onTurn = { [weak self] in self?.reader?.go(toPageID: $0) }
         player.onTime = { [weak self] in self?.reader?.follow($0) }
+        metronome.onPosition = { [weak self] in self?.reader?.guided(at: $0) }
+        metronome.onStop = { [weak self] in self?.reader?.clearGuide() }
+        midi.onMessage = { [weak self] in self?.received($0) }
+        midi.channel = p.midiChannel
+        if !p.midi.isEmpty || library.scores.values.contains(where: { $0.program != nil }) { midi.start() }
+        Self.current = self
         faces.onTurn = { [weak self] in self?.reader?.turn($0 == .next ? 1 : -1) }
     }
 
@@ -57,8 +66,11 @@ final class AppModel {
     }
 
     func play(_ list: Setlist, from index: Int = 0) {
-        let items = list.entries.map { QueueItem(score: $0.score, bookmark: $0.bookmark, note: $0.note) }
+        // Une partition à la corbeille garde sa place dans la liste, mais on ne la joue pas.
+        let entries = list.entries.enumerated().filter { $0.element.score.map { library.trash[$0] == nil } ?? true }
+        let items = entries.map { QueueItem(score: $0.element.score, bookmark: $0.element.bookmark, note: $0.element.note) }
         guard !items.isEmpty else { say("Cette setlist est vide."); return }
+        let index = entries.firstIndex { $0.offset >= index } ?? 0
         reader = ReaderModel(app: self, items: items, start: index, setlist: list.id)
         readingStarted()
     }
@@ -81,6 +93,19 @@ final class AppModel {
     func applyFaceGesture() {
         let p = preferences.value
         if reader != nil, p.face != .off { faces.start(p.face, sensitivity: p.faceSensitivity) } else { faces.stop() }
+    }
+
+    // MARK: MIDI
+
+    /// Une touche ou une pédale MIDI : l'action choisie, ou la partition qui porte ce numéro de programme.
+    private func received(_ message: MIDIMessage) {
+        if let action = preferences.value.midi[message.key], action != .none {
+            if let reader { reader.perform(action) } else if action == .metronome { metronome.toggle() }
+        } else if case let .program(n) = message, reader?.score?.program != n + 1,
+                  let score = library.scores.values.filter({ $0.program == n + 1 }).min(by: { $0.title.sortKey < $1.title.sortKey }) {
+            reader?.close()
+            open(score)
+        }
     }
 
     // MARK: Importer

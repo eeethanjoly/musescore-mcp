@@ -9,6 +9,13 @@ final class Metronome {
     /// Temps en cours (0 = premier temps de la mesure), ou `nil` à l'arrêt.
     private(set) var current: Int?
 
+    /// Appelé une centaine de fois par seconde : temps écoulés depuis le départ.
+    @ObservationIgnored var onStop: () -> Void = {}
+    @ObservationIgnored var onPosition: (Double) -> Void = { _ in }
+    /// Muet à partir de ce temps : on n'entend que le décompte.
+    @ObservationIgnored var silentFrom: Double? { didSet { engine.silentFrom = silentFrom } }
+    var position: Double { engine.position }
+
     @ObservationIgnored private let engine = ClickEngine()
     @ObservationIgnored private var watcher: Task<Void, Never>?
     @ObservationIgnored private var taps = TapTempo()
@@ -32,6 +39,7 @@ final class Metronome {
                 guard let self else { return }
                 let now = self.engine.currentBeat
                 if now != self.current { self.current = now }
+                if now != nil { self.onPosition(self.engine.position) }
                 try? await Task.sleep(for: .milliseconds(12))
             }
         }
@@ -43,6 +51,8 @@ final class Metronome {
         watcher?.cancel()
         isRunning = false
         current = nil
+        silentFrom = nil
+        onStop()
     }
 
     func tap() {
@@ -62,6 +72,8 @@ private final class ClickEngine: @unchecked Sendable {
         var sound = 0
         var currentBeat: Int?
         var changed = false
+        var position = 0.0
+        var silentFrom: Double?
     }
 
     private let engine = AVAudioEngine()
@@ -82,10 +94,15 @@ private final class ClickEngine: @unchecked Sendable {
         set { lock.withLock { shared.sound = newValue } }
     }
     var currentBeat: Int? { lock.withLock { shared.currentBeat } }
+    var position: Double { lock.withLock { shared.position } }
+    var silentFrom: Double? {
+        get { lock.withLock { shared.silentFrom } }
+        set { lock.withLock { shared.silentFrom = newValue } }
+    }
 
     func start(_ beat: Beat) -> Bool {
         stop()
-        lock.withLock { shared.beat = beat; shared.changed = false; shared.currentBeat = nil }
+        lock.withLock { shared.beat = beat; shared.changed = false; shared.currentBeat = nil; shared.position = 0 }
         let rate = engine.outputNode.outputFormat(forBus: 0).sampleRate
         let sampleRate = rate > 0 ? rate : 48_000
         guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1) else { return false }
@@ -94,6 +111,7 @@ private final class ClickEngine: @unchecked Sendable {
         // Copies locales au fil audio : mises à jour seulement quand le verrou est libre.
         var volume: Float = self.volume
         var sound = self.sound
+        var silentFrom = self.silentFrom
         let node = AVAudioSourceNode(format: format) { [weak self] _, _, frames, buffers in
             guard let self else { return noErr }
             var newBeat: Int??
@@ -101,6 +119,8 @@ private final class ClickEngine: @unchecked Sendable {
                 if self.shared.changed { scheduler.change(to: self.shared.beat); self.shared.changed = false }
                 volume = self.shared.volume
                 sound = self.shared.sound
+                silentFrom = self.shared.silentFrom
+                self.shared.position = scheduler.position
                 self.lock.unlock()
             }
             let list = UnsafeMutableAudioBufferListPointer(buffers)
@@ -108,7 +128,7 @@ private final class ClickEngine: @unchecked Sendable {
             for i in 0..<Int(frames) {
                 if let n = scheduler.step() {
                     let accent = scheduler.accent(of: n)
-                    voice.strike(accent, sound: sound)
+                    if silentFrom.map({ scheduler.time(of: n) < $0 }) ?? true { voice.strike(accent, sound: sound) }
                     if accent != .subdivision { newBeat = .some(scheduler.beatInBar(of: n)) }
                 }
                 out[i] = voice.next() * volume

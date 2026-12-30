@@ -46,6 +46,12 @@ final class ReaderModel: Identifiable, StageDelegate {
     var isLocked = false
     var autoScroll = false { didSet { rolling?.autoScroll = autoScroll ? app.preferences.value.scrollSpeed : 0 } }
 
+    /// Suivi au métronome en cours, et temps restants avant de jouer.
+    private(set) var guide: TempoGuide?
+    private(set) var guideCount: Int?
+    @ObservationIgnored private var guideStep = 0
+    @ObservationIgnored private var guideMeter = 4
+
     @ObservationIgnored private weak var stage: (any Stage)?
     @ObservationIgnored private weak var rolling: (any RollingStage)?
     @ObservationIgnored private var bandsTask: Task<Void, Never>?
@@ -86,6 +92,8 @@ final class ReaderModel: Identifiable, StageDelegate {
         bands = [:]
         followed = nil
         lit = nil
+        guide = nil
+        guideCount = nil
         guard let item, let scoreID = item.score else {
             images = nil; desk = nil; pages = []; loading = .ready
             return
@@ -120,6 +128,7 @@ final class ReaderModel: Identifiable, StageDelegate {
         }
         openedAt = Date()
         app.library.markOpened(scoreID)
+        app.midi.announce(score.program)
         if let beat = app.library.scores[scoreID]?.beat, !app.metronome.isRunning { app.metronome.beat = beat }
         computeCrop()
         findSystems()
@@ -131,6 +140,7 @@ final class ReaderModel: Identifiable, StageDelegate {
         cropTask?.cancel()
         bandsTask?.cancel()
         bankPractice()
+        if guide != nil { stopGuide() }
         if app.player.score != nil, app.player.score == item?.score { app.player.unload() }
     }
 
@@ -210,7 +220,10 @@ final class ReaderModel: Identifiable, StageDelegate {
                 found[page.id] = await document.systems(of: page)
                 guard !Task.isCancelled else { return }
                 // Les pages proches tout de suite, le reste d'un seul coup.
-                if i == min(1, order.count - 1) || i == min(6, order.count - 1) || i == order.count - 1 { self?.bands = found }
+                if i == min(1, order.count - 1) || i == min(6, order.count - 1) || i == order.count - 1 {
+                    self?.bands = found
+                    self?.growGuide()
+                }
             }
         }
     }
@@ -337,7 +350,8 @@ final class ReaderModel: Identifiable, StageDelegate {
     var isFollowing: Bool { timedTrack != nil && app.player.track?.id == timedTrack?.id && app.player.score == score?.id }
 
     func toggleFollow() {
-        guard let score, let track = timedTrack else { return }
+        guard let score, let track = timedTrack else { toggleGuide(); return }
+        if guide != nil { stopGuide() }
         if isFollowing { app.player.toggle(); return }
         guard app.library.blobs.contains(track.file) else {
             app.say("Le son de cette partition n'est pas encore sur cet appareil.")
@@ -363,25 +377,141 @@ final class ReaderModel: Identifiable, StageDelegate {
 
     /// Appelé par le lecteur audio : éclaire la mesure, et tourne juste avant d'en avoir besoin.
     func follow(_ time: Double) {
-        guard mode == .reading, isFollowing, let timing = score?.timing, let now = timing.event(at: time) else { return }
+        guard mode == .reading, guide == nil, isFollowing, let timing = score?.timing, let now = timing.event(at: time) else { return }
         func index(_ event: Int) -> Int? { pages.firstIndex { $0.source == timing.boxes[timing.events[event].box].page && $0.rotation == 0 } }
         // La page suivante arrive un peu avant : au plus une demi-seconde, au plus un tiers de mesure.
         let span = timing.span(of: now), rate = max(app.player.rate, 0.1)
         let lead = min(0.5 * rate, (span.upperBound - span.lowerBound) * 0.34)
         let coming = app.player.isPlaying ? (timing.event(at: time + lead) ?? now) : now
-        if coming != lastComing || followed == nil, let page = index(coming), !layout.isRolling {
-            lastComing = coming
-            let rect = timing.boxes[timing.events[coming].box].rect
-            let target = place(for: rect, on: page)
-            if target != followed {
-                followed = target
-                if target != position { move(to: target, direction: target.page > position.page || (target.page == position.page && target.half) ? 1 : -1) }
-            }
-        }
+        if let page = index(coming) { prepare(coming, rect: timing.boxes[timing.events[coming].box].rect, on: page) }
         guard let page = index(now) else { return }
         lit = FollowMark(page: pages[page].id, rect: timing.boxes[timing.events[now].box].rect, progress: timing.progress(at: time, in: now))
         stage?.light(lit)
     }
+
+    /// Amène à l'écran la mesure qui arrive. Une fois par mesure : si l'on tourne à la main, on n'est pas ramené de force.
+    private func prepare(_ measure: Int, rect: CropRect, on page: Int) {
+        guard measure != lastComing || followed == nil, !layout.isRolling else { return }
+        lastComing = measure
+        let target = place(for: rect, on: page)
+        guard target != followed else { return }
+        followed = target
+        if target != position { move(to: target, direction: target.page > position.page || (target.page == position.page && target.half) ? 1 : -1) }
+    }
+
+    // MARK: Suivre au métronome
+
+    /// Mesures trouvées sur une page, ou corrigées à la main.
+    func measureCount(on page: PageRef) -> Int { TempoGuide.measures(in: bands[page.id] ?? [], count: score?.bars[page.id.uuidString]).count }
+
+    func setMeasureCount(_ count: Int?, on page: PageRef) {
+        guard let id = score?.id else { return }
+        app.library.update(id) { $0.bars[page.id.uuidString] = count }
+        growGuide()
+    }
+
+    private func guideSteps() -> [TempoGuide.Step] {
+        guard let score else { return [] }
+        let beats = app.metronome.beat.beatsPerBar
+        if let timing = score.timing {
+            let steps = TempoGuide.steps(from: timing, beatsPerBar: beats) { source in pages.first { $0.source == source && $0.rotation == 0 }?.id }
+            if !steps.isEmpty { return steps }
+        }
+        return pages.flatMap { page in
+            TempoGuide.measures(in: bands[page.id] ?? [], count: score.bars[page.id.uuidString]).map { .init(page: page.id, rect: $0, beats: Double(beats)) }
+        }
+    }
+
+    func toggleGuide() { if guide == nil { startGuide() } else { stopGuide() } }
+
+    /// Lance le métronome et suit la partition mesure par mesure, à partir de la page ouverte.
+    func startGuide() {
+        guard mode == .reading, pages.indices.contains(position.page) else { return }
+        let steps = guideSteps(), here = position.page
+        let order = Dictionary(pages.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
+        guard let first = here == 0 ? steps.indices.first : steps.firstIndex(where: { (order[$0.page] ?? 0) >= here }) else {
+            app.say(bands.count < pages.count ? "Volti analyse encore les pages : réessaie dans un instant." : "Aucune portée reconnue sur ces pages.")
+            return
+        }
+        if app.player.track != nil { stopFollow() }
+        autoScroll = false
+        let countIn = Double(app.preferences.value.countIn * app.metronome.beat.beatsPerBar)
+        app.metronome.stop()
+        guide = TempoGuide(steps: steps, first: first, countIn: countIn)
+        guideStep = first
+        guideMeter = app.metronome.beat.beatsPerBar
+        followed = nil
+        lastComing = nil
+        app.metronome.start()
+        guard app.metronome.isRunning else { guide = nil; app.say("Le son est occupé par une autre app.", tone: .problem); return }
+        app.metronome.silentFrom = app.preferences.value.clicksWhileGuiding ? nil : countIn
+    }
+
+    func stopGuide() {
+        app.metronome.stop()
+        clearGuide()
+    }
+
+    /// Le métronome s'est arrêté, quelle qu'en soit la raison.
+    func clearGuide() {
+        guard guide != nil else { return }
+        guide = nil
+        guideCount = nil
+        lit = nil
+        followed = nil
+        stage?.light(nil)
+    }
+
+    /// Les pages d'un gros recueil finissent d'être analysées, ou l'on a corrigé un compte.
+    private func growGuide() {
+        guard let guide else { return }
+        let steps = guideSteps()
+        if let more = guide.moved(to: steps) { self.guide = more } else if let same = steps.firstIndex(where: { $0.page == guide.steps[guideStep].page }) {
+            var fresh = TempoGuide(steps: steps, first: same, countIn: 0)
+            fresh?.jump(to: same, at: app.metronome.position, beatsPerBar: app.metronome.beat.beatsPerBar)
+            self.guide = fresh
+        }
+    }
+
+    /// Nouveau nombre de temps par mesure : on repart au début de la mesure en cours.
+    private func changeMeter() {
+        guideMeter = app.metronome.beat.beatsPerBar
+        var fresh = TempoGuide(steps: guideSteps(), first: guideStep, countIn: 0)
+        fresh?.jump(to: guideStep, at: app.metronome.position.rounded(.up), beatsPerBar: 1)
+        guide = fresh
+        if fresh == nil { stopGuide() }
+    }
+
+    /// Appelé par le métronome, une centaine de fois par seconde.
+    func guided(at beat: Double) {
+        if guide != nil, guideMeter != app.metronome.beat.beatsPerBar { changeMeter() }
+        guard mode == .reading, let guide else { return }
+        func show(_ i: Int, _ progress: Double) {
+            let step = guide.steps[i]
+            lit = FollowMark(page: step.page, rect: step.rect, progress: progress)
+            stage?.light(lit)
+        }
+        func index(_ i: Int) -> Int? { pages.firstIndex { $0.id == guide.steps[i].page } }
+        // La page suivante arrive un peu avant : au plus une demi-seconde, au plus un tiers de mesure.
+        let bar = Double(app.metronome.beat.beatsPerBar), lead = min(0.5 * app.metronome.beat.bpm / 60, bar * 0.34)
+        if case let .playing(next, _) = guide.moment(at: beat + lead), let page = index(next) { prepare(next, rect: guide.steps[next].rect, on: page) }
+        switch guide.moment(at: beat) {
+        case let .counting(left):
+            if guideCount != left { guideCount = left }
+            if let page = index(guide.first) { prepare(guide.first, rect: guide.steps[guide.first].rect, on: page) }
+            show(guide.first, 0)
+        case let .playing(step, progress):
+            if guideCount != nil { guideCount = nil }
+            guideStep = step
+            show(step, progress)
+        case .done:
+            stopGuide()
+        }
+    }
+
+    var isLooping: Bool { guide?.loop != nil }
+
+    func toggleGuideLoop() { guide?.toggleLoop(around: guideStep, at: app.metronome.position) }
 
     /// Position qui montre cette mesure. En demi-page, la suite se découvre dès qu'on passe sous la coupure.
     private func place(for rect: CropRect, on page: Int) -> ReadingPosition {
@@ -394,6 +524,16 @@ final class ReaderModel: Identifiable, StageDelegate {
     }
 
     func held(page: UUID, at p: CGPoint) {
+        guard !isLocked else { return }
+        if let guide {
+            // Pendant le suivi au métronome : reprendre à la mesure touchée, sur le prochain premier temps.
+            guard let i = guide.steps.indices.filter({ guide.steps[$0].page == page && guide.steps[$0].rect.x <= p.x && p.x <= guide.steps[$0].rect.x + guide.steps[$0].rect.width })
+                .min(by: { abs(guide.steps[$0].rect.y + guide.steps[$0].rect.height / 2 - p.y) < abs(guide.steps[$1].rect.y + guide.steps[$1].rect.height / 2 - p.y) }) else { return }
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            self.guide?.jump(to: i, at: app.metronome.position, beatsPerBar: app.metronome.beat.beatsPerBar)
+            followed = nil
+            return
+        }
         guard let timing = score?.timing, timedTrack != nil, let source = pages.first(where: { $0.id == page })?.source,
               let box = timing.box(page: source, x: p.x, y: p.y), let t = timing.time(of: box, near: app.player.time) else { return }
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
@@ -440,7 +580,8 @@ final class ReaderModel: Identifiable, StageDelegate {
         case .nextPiece: go(toItem: itemIndex + 1)
         case .previousPiece: go(toItem: itemIndex - 1)
         case .firstPage: go(toPage: 0)
-        case .metronome: app.metronome.toggle()
+        case .metronome: if guide != nil { stopGuide() } else { app.metronome.toggle() }
+        case .guide: toggleGuide()
         case .playPause: if timedTrack != nil, app.player.track == nil { toggleFollow() } else { app.player.toggle() }
         case .controls: toggleChrome()
         }
@@ -458,6 +599,7 @@ final class ReaderModel: Identifiable, StageDelegate {
     func annotate(pageAt index: Int) {
         guard pages.indices.contains(index) else { return }
         stage?.flush()
+        if guide != nil { stopGuide() }
         panel = nil
         withAnimation(.easeOut(duration: 0.2)) {
             isChromeVisible = true

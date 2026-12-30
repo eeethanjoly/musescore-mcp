@@ -7,6 +7,8 @@ struct ClickScheduler: Sendable {
     let sampleRate: Double
     private(set) var click = 0
     private var untilNext = 0.0
+    /// Temps déjà comptés avant le dernier changement de mesure.
+    private var past = 0.0
 
     init(beat: Beat, sampleRate: Double) {
         self.beat = beat
@@ -20,11 +22,18 @@ struct ClickScheduler: Sendable {
         let old = Self.interval(beat, sampleRate), next = Self.interval(new, sampleRate)
         if new.subdivision != beat.subdivision || new.beatsPerBar != beat.beatsPerBar {
             // Une autre mesure : on repart au premier temps, sur le prochain clic.
+            past = (past + Double(click) / Double(beat.subdivision)).rounded(.up)
             click = 0
         }
         untilNext *= next / old
         beat = new
     }
+
+    /// Temps écoulés depuis le départ : 3,5 = au milieu du quatrième temps. Continue de monter quand la mesure change.
+    var position: Double { past + (Double(click) - untilNext / Self.interval(beat, sampleRate)) / Double(beat.subdivision) }
+
+    /// À quel temps, depuis le départ, tombe ce clic.
+    func time(of n: Int) -> Double { past + Double(n) / Double(beat.subdivision) }
 
     /// Avance d'un échantillon. Renvoie le numéro du clic qui commence ici, s'il y en a un.
     mutating func step() -> Int? {

@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 enum LibrarySection: Hashable {
     case scores(LibraryFilter)
-    case composers, genres, tags, practice
+    case composers, genres, tags, practice, trash
     case setlist(UUID)
 }
 
@@ -87,6 +87,7 @@ struct LibraryScreen: View {
                 row(.composers, "Compositeurs", "person.2")
                 row(.genres, "Genres", "square.stack")
                 row(.tags, "Étiquettes", "tag")
+                if !app.library.trash.isEmpty { row(.trash, "Corbeille", "trash", count: app.library.trash.count) }
             }
             Section("Outils") {
                 Button("Métronome", systemImage: "metronome") { tool = .metronome }
@@ -117,6 +118,7 @@ struct LibraryScreen: View {
         case .tags: FacetList(title: "Étiquettes", facets: app.library.tags, icon: "tag") { .tag($0) }
         case let .setlist(id): SetlistScreen(id: id)
         case .practice: PracticeScreen()
+        case .trash: TrashScreen()
         }
     }
 }
@@ -226,7 +228,7 @@ struct ScoreCollection: View {
                     toDelete = []
                     if selection.isEmpty { selecting = false }
                 }
-            } message: { Text(app.sync.isOn ? "Elles disparaîtront aussi de tes autres appareils, annotations comprises." : "Les annotations seront supprimées aussi.") }
+            } message: { Text("Tu pourras \(toDelete.count > 1 ? "les" : "la") récupérer pendant \(Library.trashDays) jours dans la corbeille.") }
     }
 
     private var deleteTitle: String { toDelete.count > 1 ? "Supprimer \(toDelete.count) partitions ?" : "Supprimer cette partition ?" }
@@ -309,6 +311,8 @@ struct ScoreCollection: View {
                 Button("Setlist", systemImage: "text.badge.plus") { sheet = .addToSetlist(Array(selection)) }.disabled(selection.isEmpty)
                 Spacer()
                 Button("Modifier", systemImage: "square.and.pencil") { sheet = .batch(selection) }.disabled(selection.isEmpty)
+                Spacer()
+                Button("Fusionner", systemImage: "rectangle.stack.badge.plus") { sheet = .merge(scores.map(\.id).filter(selection.contains)) }.disabled(selection.count < 2)
                 Spacer()
                 Button("Partager", systemImage: "square.and.arrow.up") { shareOriginals(selection) }.disabled(selection.isEmpty)
                 Spacer()
@@ -416,13 +420,14 @@ struct DroppedFile: Transferable {
 }
 
 enum CollectionSheet: Identifiable {
-    case info(UUID), addToSetlist([UUID]), batch(Set<UUID>), computer, scanner, catalog
+    case info(UUID), addToSetlist([UUID]), batch(Set<UUID>), merge([UUID]), computer, scanner, catalog
 
     var id: String {
         switch self {
         case let .info(id): "info-\(id)"
         case .addToSetlist: "setlist"
         case .batch: "batch"
+        case .merge: "fusion"
         case .computer: "ordinateur"
         case .scanner: "scanner"
         case .catalog: "catalogue"
@@ -441,6 +446,7 @@ private struct SheetContent: View {
         case let .info(id): ScoreInfoSheet(id: id)
         case let .addToSetlist(ids): AddToSetlistSheet(scores: ids) { selecting = false; selection = [] }
         case let .batch(ids): BatchEditSheet(ids: ids) { selecting = false; selection = [] }
+        case let .merge(ids): MergeSheet(ids: ids) { selecting = false; selection = [] }
         case .computer: ComputerSheet()
         case .scanner: DocumentScanner()
         case .catalog: CatalogSheet()

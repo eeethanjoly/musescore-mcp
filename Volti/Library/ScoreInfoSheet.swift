@@ -75,6 +75,10 @@ struct ScoreInfoForm: View {
                 }
                 DurationField(seconds: field(\.duration, nil))
                 Toggle("Favori", isOn: field(\.isFavorite, false))
+                Picker("Programme MIDI", selection: field(\.program, nil)) {
+                    Text("Aucun").tag(Int?.none)
+                    ForEach(1...128, id: \.self) { Text("\($0)").tag(Int?.some($0)) }
+                }
             }
             Section("Notes personnelles") {
                 TextField("Doigtés à revoir, conseils du prof…", text: field(\.notes, ""), axis: .vertical).lineLimit(3...10)

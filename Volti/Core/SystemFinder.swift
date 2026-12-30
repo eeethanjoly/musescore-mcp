@@ -8,6 +8,8 @@ struct SystemBand: Codable, Hashable, Sendable {
     /// Les portées elles-mêmes.
     var staffTop: Double
     var staffBottom: Double
+    /// Bords des mesures, de gauche à droite (0...1) : le début de la ligne, chaque barre, la fin.
+    var bars: [Double] = []
 }
 
 /// Trouve les systèmes d'une page à partir de son image, sans rien savoir des notes.
@@ -64,6 +66,7 @@ enum SystemFinder {
                 systems[systems.count - 1].bottom = staff.bottom
             } else { systems.append(staff) }
         }
+        let members = systems.map { s in staves.filter { $0.top >= s.top - 1 && $0.bottom <= s.bottom + 1 } }
 
         // 4. Les coupures : la ligne la plus vide entre deux systèmes, la plus centrale à égalité.
         func quiet(_ a: Double, _ b: Double, prefer: Double) -> Double {
@@ -83,8 +86,82 @@ enum SystemFinder {
         let last = systems[systems.count - 1].bottom
         cuts.append(quiet(last + 1, min(last + small * 9, h - 1), prefer: last + small * 7))
         return systems.indices.map {
-            SystemBand(top: cuts[$0] / h, bottom: cuts[$0 + 1] / h, staffTop: systems[$0].top / h, staffBottom: systems[$0].bottom / h)
+            SystemBand(top: cuts[$0] / h, bottom: cuts[$0 + 1] / h, staffTop: systems[$0].top / h, staffBottom: systems[$0].bottom / h,
+                       bars: bars(pixels, width, height, dark: dark, slope: slope, staves: members[$0], space: small).map { $0 / Double(width) })
         }
+    }
+
+    /// Les barres de mesure d'un système. Une barre traverse chaque portée de part en part, sans note collée contre elle ;
+    /// une queue de note, elle, dépasse la portée ou s'arrête avant.
+    private static func bars(_ pixels: UnsafeBufferPointer<UInt8>, _ width: Int, _ height: Int, dark: UInt8, slope: Double,
+                             staves: [(top: Double, bottom: Double)], space: Double) -> [Double] {
+        guard let first = staves.first, let last = staves.last else { return [] }
+        let middle = (first.top + last.bottom) / 2
+        /// Encre au point (x, y) de la page redressée, à un pixel près en largeur.
+        func ink(_ x: Int, _ y: Int, wide: Bool) -> Bool {
+            let px = x - Int((slope * (Double(y) - middle)).rounded()), py = y + Int((slope * Double(x - width / 2)).rounded())
+            guard px > 0, px + 1 < width, py >= 0, py < height else { return false }
+            let i = py * width + px
+            return pixels[i] < dark || (wide && (pixels[i - 1] < dark || pixels[i + 1] < dark))
+        }
+        func filled(_ x: Int, _ a: Double, _ b: Double, wide: Bool) -> Double {
+            let low = Int(a.rounded()), high = Int(b.rounded())
+            guard high > low else { return 0 }
+            var n = 0
+            for y in low...high where ink(x, y, wide: wide) { n += 1 }
+            return Double(n) / Double(high - low + 1)
+        }
+
+        // Où commence et où finit la portée du haut.
+        let line = Int(first.top.rounded())
+        func onStaff(_ x: Int) -> Bool { (line - 2...line + 2).contains { ink(x, $0, wide: false) } }
+        var run = 0, left: Int?, right = 0
+        for x in 1..<(width - 1) {
+            if onStaff(x) { run += 1 } else { run = 0 }
+            if run >= Int(space * 4) { if left == nil { left = x - run + 1 }; right = x }
+        }
+        guard let left, Double(right - left) > space * 8 else { return [] }
+
+        let side = max(Int((space * 0.55).rounded()), 3)
+        var found: [Double] = []
+        var x = left + Int(space)
+        while x < right {
+            let whole = staves.allSatisfy { filled(x, $0.top, $0.bottom, wide: true) > 0.95 }
+            guard whole else { x += 1; continue }
+            var end = x
+            while end + 1 < right, staves.allSatisfy({ filled(end + 1, $0.top, $0.bottom, wide: true) > 0.95 }) { end += 1 }
+            defer { x = end + 1 }
+            // Un pâté de notes ou de ligatures est plus large qu'une barre, même épaisse.
+            guard Double(end - x) < space * 1.6 else { continue }
+            let center = (x + end) / 2
+            // Rien contre la barre, à part les lignes de la portée.
+            // Deux points de mesure de chaque côté : l'autre trait d'une double barre n'en couvre qu'un.
+            func clear(_ s: (top: Double, bottom: Double), _ sign: Int, _ from: Int) -> Double {
+                min(filled(from + sign * side, s.top, s.bottom, wide: false), filled(from + sign * (side + 3), s.top, s.bottom, wide: false))
+            }
+            let beside = staves.map { clear($0, -1, x) + clear($0, 1, end) }.reduce(0, +) / Double(staves.count)
+            guard beside < 0.95 else { continue }
+            // Une seule portée : la barre s'arrête net en haut et en bas.
+            if staves.count == 1 {
+                let over = max(filled(center, first.top - space * 0.9, first.top - 2.5, wide: true), filled(center, last.bottom + 2.5, last.bottom + space * 0.9, wide: true))
+                guard over < 0.7 else { continue }
+            }
+            found.append(Double(center))
+        }
+        // Au piano, les barres relient les portées ; un accord ou un chiffrage aligné sur les deux, non.
+        if staves.count > 1 {
+            let crossing = found.filter { x in
+                zip(staves, staves.dropFirst()).contains { filled(Int(x), $0.bottom + 2, $1.top - 2, wide: true) > 0.95 }
+            }
+            if crossing.count * 2 >= found.count { found = crossing }
+        }
+        // Clé, armure et chiffrage : aucune mesure ne tient dans si peu de place.
+        found.removeAll { $0 - Double(left) < space * 10 }
+        // Doubles barres, barres de reprise : une seule limite.
+        var edges = [Double(left)]
+        for b in found where b - edges[edges.count - 1] > space * 3.2 { edges.append(b) }
+        if Double(right) - edges[edges.count - 1] > space * 3.2 { edges.append(Double(right)) } else if edges.count > 1 { edges[edges.count - 1] = Double(right) }
+        return edges
     }
 
     /// En dessous de cette luminance, c'est de l'encre : le papier d'un scan est rarement blanc.

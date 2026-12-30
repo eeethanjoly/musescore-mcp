@@ -21,6 +21,7 @@ struct VoltiApp: App {
             case .active:
                 app.sync.start()
                 app.reader?.resume()
+                app.library.emptyOldTrash()
                 Task { await app.collectInbox() }
             case .background, .inactive:
                 app.reader?.persist()
