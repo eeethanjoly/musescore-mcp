@@ -1,1 +1,3 @@
 ipad=iPad Air 11
+etapes=construire parcours
+tests=JourneyTests/test13TabsStampsAndLink JourneyTests/test07SettingsAndTransfer

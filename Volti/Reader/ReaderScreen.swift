@@ -252,7 +252,7 @@ private struct TopBar: View {
             Button("Clavier et diapason", systemImage: "pianokeys") { model.panel = .keyboard }
             Button("Enregistrements", systemImage: "waveform") { model.panel = .audio }
             Button("Tourner sans les mains", systemImage: "face.smiling") { model.panel = .handsFree }
-            Button("Relier des iPad", systemImage: "ipad.landscape.and.ipad") { model.panel = .link }
+            Button("Relier des iPad", systemImage: "ipad.and.iphone") { model.panel = .link }
         } label: { menuIcon("music.note") }
         .accessibilityLabel("Outils")
         .accessibilityIdentifier("outils")

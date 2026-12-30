@@ -20,7 +20,7 @@ struct SettingsScreen: View {
                 }
                 Section("Jouer") {
                     NavigationLink { HandsFreePanel() } label: { Label("Tourner sans les mains", systemImage: "hands.and.sparkles") }
-                    NavigationLink { LinkPanel() } label: { Label("Relier des iPad", systemImage: "ipad.landscape.and.ipad") }
+                    NavigationLink { LinkPanel() } label: { Label("Relier des iPad", systemImage: "ipad.and.iphone") }
                     NavigationLink { MIDIPanel() } label: { Label("MIDI", systemImage: "pianokeys") }
                     Toggle(isOn: $preferences.value.keepAwake) { Label("Garder l'écran allumé", systemImage: "sun.max") }
                     Toggle(isOn: $preferences.value.animateTurns) { Label("Animer les pages", systemImage: "book.pages") }
