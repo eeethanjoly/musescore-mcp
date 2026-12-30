@@ -1,17 +1,9 @@
-✓ JourneyTests / test01EmptyLibrary() (1m 10s)
-✓ JourneyTests / test02ReadAndTurn() (1m 17s)
-✓ JourneyTests / test03Layouts() (1m 25s)
-✓ JourneyTests / test04Annotate() (2m 45s)
-✓ JourneyTests / test05Tools() (2m 20s)
-✓ JourneyTests / test06Setlist() (1m 20s)
-✓ JourneyTests / test07SettingsAndTransfer() (1m 20s)
-✓ JourneyTests / test08FollowMusic() (1m 35s)
-✓ JourneyTests / test09RibbonAndHalf() (1m 49s)
-✓ JourneyTests / test10Practice() (56s)
-✗ JourneyTests / test11GuideOnPlainPDF() (1m 21s)
-    JourneyTests.swift:267: XCTAssertTrue failed - les mesures du PDF sont trouvées
-✗ JourneyTests / test12TrashAndMerge() (2m 50s)
-    JourneyTests.swift:298: Failed to tap "Supprimer" Button: No matches found for first query match sequence: `Descendants matching type Button` -> `Elements matching predicate '"Supprimer" IN identifiers'`, given input App element pid: 53255
+✓ JourneyTests / test11GuideOnPlainPDF() (2m 39s)
+✗ JourneyTests / test12TrashAndMerge() (32m)
+    JourneyTests.swift:305: Failed to resolve query: Timed out while evaluating UI query.
+✗ JourneyTests / test13TabsStampsAndLink() (1m 19s)
+    JourneyTests.swift:323: XCTAssertEqual failed: ("0") is not equal to ("2")
+    JourneyTests.swift:324: Failed to tap "Fermer cet onglet" Button: No matches found for first query match sequence: `Descendants matching type Button` -> `Elements matching predicate '"Fermer cet onglet" IN identifiers'`, given input App element pid: 39283
 Possibly caused by runtime issues:
 Automation type mismatch: computed Button from legacy attributes vs PopUpButton from modern attribute. Input attributes and values: {
     "XC_kAXXCAttributeAutomationType" = 14;
@@ -20,14 +12,4 @@ Automation type mismatch: computed Button from legacy attributes vs PopUpButton 
     "XC_kAXXCAttributeTraits" = 1108101562369;
 }
 See test report attachments for more detail.
-✗ JourneyTests / test13TabsStampsAndLink() (1m 9s)
-    JourneyTests.swift:316: XCTAssertEqual failed: ("0") is not equal to ("2")
-    JourneyTests.swift:317: Failed to tap "Fermer cet onglet" Button: No matches found for first query match sequence: `Descendants matching type Button` -> `Elements matching predicate '"Fermer cet onglet" IN identifiers'`, given input App element pid: 56657
-Possibly caused by runtime issues:
-Automation type mismatch: computed Button from legacy attributes vs PopUpButton from modern attribute. Input attributes and values: {
-    "XC_kAXXCAttributeAutomationType" = 14;
-    "XC_kAXXCAttributeElementBaseType" = UIResponder;
-    "XC_kAXXCAttributeElementType" = "SwiftUI.AccessibilityNode";
-    "XC_kAXXCAttributeTraits" = 1108101562369;
-}
-See test report attachments for more detail.
+✓ JourneyTests / test14SecondWindow() (1m)
