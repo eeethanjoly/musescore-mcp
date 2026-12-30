@@ -302,13 +302,14 @@ final class JourneyTests: XCTestCase {
         shot("40b-menu-partition")
         remove.tap(); settle(1.2)
         shot("40c-supprimer")
-        app.buttons.matching(identifier: "Supprimer").allElementsBoundByIndex.last(where: \.isHittable)?.tap(); settle(1)
+        XCTAssertFalse(merged.exists, "la partition quitte la bibliothèque")
         let trash = app.staticTexts["Corbeille"].firstMatch
         XCTAssertTrue(trash.waitForExistence(timeout: 5))
         trash.tap(); settle(1.5)
         shot("41-corbeille")
         app.buttons["Récupérer"].firstMatch.tap(); settle(1)
         XCTAssertTrue(app.staticTexts["La corbeille est vide"].exists)
+        shot("41c-corbeille-vide")
     }
 
     func test13TabsStampsAndLink() {
@@ -317,8 +318,8 @@ final class JourneyTests: XCTestCase {
         app.buttons["plus"].tap()
         app.buttons["Ouvrir une autre partition à côté…"].tap(); settle(1.2)
         shot("41b-choisir-onglet")
-        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Menuet'")).allElementsBoundByIndex.last(where: \.isHittable)?.tap(); settle()
-        app.buttons["Ajouter"].firstMatch.tap(); settle(2)
+        app.staticTexts["Menuet en sol majeur, BWV Anh. 114"].firstMatch.tap(); settle()
+        app.navigationBars["1 choisi"].buttons["Ajouter"].tap(); settle(2)
         shot("42-onglets")
         XCTAssertEqual(app.buttons.matching(identifier: "Fermer cet onglet").count, 2)
         app.buttons["Fermer cet onglet"].firstMatch.tap(); settle()

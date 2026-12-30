@@ -266,7 +266,8 @@ struct PagesPanel: View {
             if case let .success(url) = result { readIndex(url) }
         }
         .sheet(item: $index) { IndexSheet(reader: reader, entries: $0.entries, canShift: $0.canShift).environment(app) }
-        .confirmationDialog("Découper ce recueil ?", isPresented: $splitting, titleVisibility: .visible) {
+        .alert("Découper ce recueil ?", isPresented: $splitting) {
+            Button("Annuler", role: .cancel) {}
             Button("Créer \(plural(reader.score?.bookmarks.count ?? 0, "partition", "partitions"))") { extract(reader.score?.bookmarks ?? []) }
         } message: { Text("Chaque signet devient une partition à part, avec tes annotations. Le recueil reste tel quel.") }
         .alert("Nouveau signet", isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } }), presenting: naming) { page in

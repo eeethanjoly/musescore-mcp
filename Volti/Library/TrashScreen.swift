@@ -36,8 +36,9 @@ struct TrashScreen: View {
                 Button("Vider", role: .destructive) { toErase = Set(scores.map(\.id)) }
             }
         }
-        .confirmationDialog(toErase.count > 1 ? "Effacer \(toErase.count) partitions pour toujours ?" : "Effacer cette partition pour toujours ?",
-                            isPresented: Binding(get: { !toErase.isEmpty }, set: { if !$0 { toErase = [] } }), titleVisibility: .visible) {
+        .alert(toErase.count > 1 ? "Effacer \(toErase.count) partitions pour toujours ?" : "Effacer cette partition pour toujours ?",
+               isPresented: Binding(get: { !toErase.isEmpty }, set: { if !$0 { toErase = [] } })) {
+            Button("Annuler", role: .cancel) {}
             Button("Effacer pour toujours", role: .destructive) { app.library.erase(toErase); toErase = [] }
         } message: { Text("Les annotations seront perdues, ici et sur tes autres appareils.") }
     }

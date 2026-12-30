@@ -1,2 +1,2 @@
 ipad=iPad Air 11
-tests=JourneyTests/test11GuideOnPlainPDF JourneyTests/test12TrashAndMerge JourneyTests/test13TabsStampsAndLink JourneyTests/test14SecondWindow
+tests=JourneyTests/test12TrashAndMerge JourneyTests/test13TabsStampsAndLink

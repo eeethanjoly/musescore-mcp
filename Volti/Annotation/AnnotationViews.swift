@@ -41,7 +41,8 @@ struct AnnotationBar: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .confirmationDialog("Effacer toutes les annotations de cette page ?", isPresented: $confirmClear, titleVisibility: .visible) {
+        .alert("Effacer toutes les annotations de cette page ?", isPresented: $confirmClear) {
+            Button("Annuler", role: .cancel) {}
             Button("Tout effacer", role: .destructive) { model.stage?.clearPage() }
         } message: { Text("Seulement sur le calque « \(layerName) ».") }
         .alert("Nouveau calque", isPresented: $naming) {

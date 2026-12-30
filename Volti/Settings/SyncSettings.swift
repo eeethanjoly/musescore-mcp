@@ -24,7 +24,8 @@ struct SyncSettings: View {
             Button("Annuler", role: .cancel) {}
             Button("Créer", action: invite)
         } message: { Text("Elle sera séparée de la tienne, sur le même serveur.") }
-        .confirmationDialog("Arrêter la synchronisation sur cet appareil ?", isPresented: $leaving, titleVisibility: .visible) {
+        .alert("Arrêter la synchronisation sur cet appareil ?", isPresented: $leaving) {
+            Button("Annuler", role: .cancel) {}
             Button("Arrêter", role: .destructive) { app.sync.leave() }
         } message: { Text("Tes partitions restent ici et sur tes autres appareils.") }
     }

@@ -58,7 +58,8 @@ fi
 run_tests() { # nom, options…
   local name=$1; shift
   xcodebuild test-without-building -project Volti.xcodeproj -scheme Volti -destination "id=$SIM" -derivedDataPath "$DD" \
-    -resultBundlePath "$WORK/$name.xcresult" -parallel-testing-enabled NO "$@" > "$OUT/$name.log" 2>&1
+    -resultBundlePath "$WORK/$name.xcresult" -parallel-testing-enabled NO \
+    -test-timeouts-enabled YES -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 420 "$@" > "$OUT/$name.log" 2>&1
   local code=$?
   xcrun xcresulttool get test-results tests --path "$WORK/$name.xcresult" > "$OUT/$name.json" 2>/dev/null
   xcrun xcresulttool get test-results summary --path "$WORK/$name.xcresult" > "$OUT/$name-resume.json" 2>/dev/null

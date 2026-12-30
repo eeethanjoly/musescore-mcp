@@ -198,7 +198,6 @@ struct ScoreCollection: View {
     @State private var picksPhotos = false
     @State private var photos: [PhotosPickerItem] = []
     @State private var share: SharePackage?
-    @State private var toDelete: Set<UUID> = []
     @State private var isTargeted = false
 
     private var scores: [Score] { app.library.find(filter, text: search, sort: app.preferences.value.librarySort) }
@@ -223,17 +222,16 @@ struct ScoreCollection: View {
                 return true
             } isTargeted: { isTargeted = $0 }
             .overlay { if isTargeted { RoundedRectangle(cornerRadius: 18).strokeBorder(Color.crayonBleu, lineWidth: 4).padding(6).allowsHitTesting(false) } }
-            .confirmationDialog(deleteTitle, isPresented: Binding(get: { !toDelete.isEmpty }, set: { if !$0 { toDelete = [] } }), titleVisibility: .visible) {
-                Button("Supprimer", role: .destructive) {
-                    app.library.delete(scores: toDelete)
-                    selection.subtract(toDelete)
-                    toDelete = []
-                    if selection.isEmpty { selecting = false }
-                }
-            } message: { Text("Tu pourras \(toDelete.count > 1 ? "les" : "la") récupérer pendant \(Library.trashDays) jours dans la corbeille.") }
     }
 
-    private var deleteTitle: String { toDelete.count > 1 ? "Supprimer \(toDelete.count) partitions ?" : "Supprimer cette partition ?" }
+    /// Sans question : tout se récupère dans la corbeille.
+    private func delete(_ ids: Set<UUID>) {
+        let title = ids.count == 1 ? ids.first.flatMap { app.library.scores[$0]?.title }.map { "« \($0) »" } : nil
+        app.library.delete(scores: ids)
+        selection.subtract(ids)
+        if selection.isEmpty { selecting = false }
+        app.say("\(title ?? plural(ids.count, "partition", "partitions")) à la corbeille, pour \(Library.trashDays) jours")
+    }
 
     @ViewBuilder private var content: some View {
         let list = scores
@@ -251,7 +249,7 @@ struct ScoreCollection: View {
                     .contentShape(Rectangle())
                     .onTapGesture { tapped(score) }
                     .contextMenu { menu(score) }
-                    .swipeActions(edge: .trailing) { Button("Supprimer", role: .destructive) { toDelete = [score.id] } }
+                    .swipeActions(edge: .trailing) { Button("Supprimer", role: .destructive) { delete([score.id]) } }
                     .swipeActions(edge: .leading) {
                         Button(score.isFavorite ? "Retirer" : "Favori", systemImage: "heart") { app.library.update(score.id) { $0.isFavorite.toggle() } }
                             .tint(.crayonRouge)
@@ -318,7 +316,7 @@ struct ScoreCollection: View {
                 Spacer()
                 Button("Partager", systemImage: "square.and.arrow.up") { shareOriginals(selection) }.disabled(selection.isEmpty)
                 Spacer()
-                Button("Supprimer", systemImage: "trash", role: .destructive) { toDelete = selection }.disabled(selection.isEmpty)
+                Button("Supprimer", systemImage: "trash", role: .destructive) { delete(selection) }.disabled(selection.isEmpty)
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("OK") { selecting = false; selection = [] }
@@ -368,7 +366,7 @@ struct ScoreCollection: View {
         Button("Partager avec mes annotations", systemImage: "pencil.and.outline") { shareAnnotated(score) }
         Button("Dupliquer", systemImage: "plus.square.on.square") { app.library.duplicate(score.id) }
         Divider()
-        Button("Supprimer", systemImage: "trash", role: .destructive) { toDelete = [score.id] }
+        Button("Supprimer", systemImage: "trash", role: .destructive) { delete([score.id]) }
     }
 
     // MARK: Actions
