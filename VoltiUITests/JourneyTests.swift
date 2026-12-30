@@ -318,13 +318,14 @@ final class JourneyTests: XCTestCase {
         app.buttons["plus"].tap()
         app.buttons["Ouvrir une autre partition à côté…"].tap(); settle(3)
         shot("41b-choisir-onglet")
-        let row = app.staticTexts["Menuet en sol majeur, BWV Anh. 114"].firstMatch
-        let place = "\(row.frame) parmi \(app.staticTexts.matching(identifier: "Menuet en sol majeur, BWV Anh. 114").count)"
+        // La bibliothèque, derrière, montre le même titre sur deux lignes : on vise celui de la liste, sur une seule.
+        let titles = app.staticTexts.matching(identifier: "Menuet en sol majeur, BWV Anh. 114").allElementsBoundByIndex
+        guard let row = titles.max(by: { $0.frame.width < $1.frame.width }) else { return XCTFail("le Menuet n'est pas dans la liste") }
         row.tap(); settle(1.5)
         shot("41d-onglet-choisi")
         app.navigationBars["1 choisi"].buttons["Ajouter"].tap(); settle(2)
         shot("42-onglets")
-        XCTAssertTrue(app.buttons["Menuet en sol majeur, BWV Anh. 114"].exists, "la partition touchée est bien celle qui s'ouvre (\(place))")
+        XCTAssertTrue(app.buttons["Menuet en sol majeur, BWV Anh. 114"].exists, "la partition touchée est bien celle qui s'ouvre")
         XCTAssertEqual(app.buttons.matching(identifier: "Fermer cet onglet").count, 2)
         app.buttons["Fermer cet onglet"].firstMatch.tap(); settle()
         XCTAssertFalse(app.buttons["Fermer cet onglet"].exists)
