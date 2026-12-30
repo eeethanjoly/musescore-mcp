@@ -31,7 +31,7 @@
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
-		<false/>
+		<true/>
 	</dict>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
@@ -112,6 +112,8 @@
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Volti relie les claviers et pédaliers MIDI Bluetooth.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Pour recevoir les PDF que ton ordinateur envoie en Wi-Fi.</string>
+	<string>Pour recevoir les PDF que ton ordinateur envoie en Wi-Fi, et relier plusieurs iPad pendant que vous jouez.</string>
+	<key>NSBonjourServices</key>
+	<array><string>_volti-duo._tcp</string><string>_volti-duo._udp</string></array>
 </dict>
 </plist>

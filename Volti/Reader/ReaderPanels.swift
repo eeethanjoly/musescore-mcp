@@ -42,6 +42,17 @@ struct DisplayPanel: View {
                 Picker("Papier", selection: $preferences.value.paper) { ForEach(Paper.allCases) { Text($0.label).tag($0) } }
                     .pickerStyle(.segmented)
             }
+            if let score = reader.score {
+                Section {
+                    Picker("Nettoyer le scan", selection: Binding(get: { score.clean }, set: { reader.setClean($0) })) {
+                        Text("Non").tag(0)
+                        Text("Léger").tag(1)
+                        Text("Moyen").tag(2)
+                        Text("Fort").tag(3)
+                    }
+                    .pickerStyle(.segmented)
+                } header: { Text("Nettoyer le scan") } footer: { Text("Pour une photocopie grise : papier plus blanc, encre plus noire. Le PDF d'origine reste intact.") }
+            }
             Section {
                 Toggle("Rogner les marges tout seul", isOn: $preferences.value.autoCrop)
                 Button("Recadrer cette page…", systemImage: "crop") { cropping = true }

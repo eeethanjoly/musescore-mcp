@@ -75,6 +75,8 @@ struct AnnotationBar: View {
             }
             Section {
                 Toggle("Dessiner au doigt", isOn: $model.fingerDraws)
+                Button("Copier les annotations de la page", systemImage: "doc.on.doc") { model.stage?.copyPage(); app.say("Annotations copiées") }
+                Button("Coller sur cette page", systemImage: "doc.on.clipboard") { model.stage?.pastePage() }.disabled(AnnotationModel.copied?.isEmpty ?? true)
                 if layers.count > 1 {
                     Button("Supprimer « \(layerName) »", systemImage: "trash", role: .destructive, action: removeLayer)
                 }
@@ -111,7 +113,15 @@ struct AnnotationBar: View {
 
 /// La palette du bas : symboles à poser, couleurs, et réglage du symbole choisi.
 struct AnnotationPalette: View {
+    @Environment(AppModel.self) private var app
     @Bindable var model: AnnotationModel
+    @State private var drawing = false
+    private static let mine = "Les miens"
+
+    private var shown: [Symbol] {
+        guard model.family == Self.mine else { return SymbolFamily.all.first { $0.name == model.family }?.symbols ?? [] }
+        return app.preferences.value.stamps.map { Symbol(id: $0.id.uuidString, name: "Mon tampon", kind: .shape($0.key), size: $0.size) }
+    }
 
     var body: some View {
         if model.tool != .pencil {
@@ -140,11 +150,11 @@ struct AnnotationPalette: View {
         VStack(spacing: 6) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
-                    ForEach(SymbolFamily.all) { family in
-                        Button { model.family = family.name } label: {
-                            Text(family.name).font(.subheadline.weight(model.family == family.name ? .semibold : .regular))
+                    ForEach(SymbolFamily.all.map(\.name) + [Self.mine], id: \.self) { family in
+                        Button { model.family = family } label: {
+                            Text(family).font(.subheadline.weight(model.family == family ? .semibold : .regular))
                                 .padding(.horizontal, 13).frame(height: 34)
-                                .background(model.family == family.name ? Color.primary.opacity(0.1) : .clear, in: Capsule())
+                                .background(model.family == family ? Color.primary.opacity(0.1) : .clear, in: Capsule())
                         }
                         .buttonStyle(.plain)
                     }
@@ -153,7 +163,15 @@ struct AnnotationPalette: View {
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 4) {
-                    ForEach(SymbolFamily.all.first { $0.name == model.family }?.symbols ?? []) { symbol in
+                    if model.family == Self.mine {
+                        Button { drawing = true } label: {
+                            Label("Dessiner", systemImage: "plus").font(.subheadline.weight(.semibold)).padding(.horizontal, 14).frame(height: 44)
+                                .background(Color.crayonRouge.opacity(0.14), in: Capsule())
+                        }
+                        .buttonStyle(PressedScale())
+                        .accessibilityIdentifier("dessiner-tampon")
+                    }
+                    ForEach(shown) { symbol in
                         Button { model.symbol = symbol } label: {
                             SymbolTile(symbol: symbol)
                                 .frame(width: 50, height: 50)
@@ -162,11 +180,23 @@ struct AnnotationPalette: View {
                         .buttonStyle(PressedScale())
                         .accessibilityLabel(symbol.name)
                         .accessibilityAddTraits(model.symbol == symbol ? .isSelected : [])
+                        .contextMenu {
+                            if model.family == Self.mine {
+                                Button("Supprimer ce tampon", systemImage: "trash", role: .destructive) { app.preferences.value.stamps.removeAll { $0.id.uuidString == symbol.id } }
+                            }
+                        }
                     }
                 }
                 .padding(.horizontal, 12)
             }
             .frame(height: 50)
+        }
+        .sheet(isPresented: $drawing) {
+            StampMaker { stamp in
+                app.preferences.value.stamps.append(stamp)
+                model.symbol = Symbol(id: stamp.id.uuidString, name: "Mon tampon", kind: .shape(stamp.key), size: stamp.size)
+            }
+            .tint(.crayonBleu)
         }
     }
 
@@ -185,6 +215,8 @@ struct AnnotationPalette: View {
             }
             if model.selection != nil {
                 Divider().frame(height: 26)
+                Button { model.stage?.duplicateSelection() } label: { Image(systemName: "plus.square.on.square").frame(width: 44, height: 40) }
+                    .accessibilityLabel("Dupliquer la sélection")
                 Button(role: .destructive) { model.stage?.deleteSelection() } label: { Image(systemName: "trash").frame(width: 44, height: 40) }
                     .accessibilityLabel("Supprimer la sélection")
             }

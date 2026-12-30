@@ -44,7 +44,7 @@ struct Exporter {
     func annotated(_ scores: [Score], name: String) async throws -> URL {
         var jobs: [Job] = []
         for score in scores {
-            guard library.isAvailable(score), let document = ScoreDocument(url: library.blobs.url(score.file)) else { throw Failure.unavailable }
+            guard library.isAvailable(score), let document = ScoreDocument(url: library.blobs.url(score.file), clean: score.clean) else { throw Failure.unavailable }
             var score = score
             score.reconcilePages(pdfPageCount: document.pageCount)
             let layers = score.layers.filter(\.isVisible)
@@ -107,7 +107,7 @@ final class Thumbnails {
 
     private func key(_ score: Score) -> String {
         let first = score.pages.first
-        return "\(score.file.hash.prefix(24))-\(first?.source ?? 0)-\(first?.rotation ?? 0)"
+        return "\(score.file.hash.prefix(24))-\(first?.source ?? 0)-\(first?.rotation ?? 0)" + (score.clean > 0 ? "-n\(score.clean)" : "")
     }
 
     func cached(_ score: Score) -> UIImage? { memory.object(forKey: key(score) as NSString) }
@@ -118,10 +118,10 @@ final class Thumbnails {
         if let task = running[key] { return await task.value }
         let file = library.paths.thumbnails.appendingPathComponent(key + ".jpg")
         let source = library.blobs.url(score.file)
-        let page = score.pages.first ?? PageRef(source: 0)
+        let page = score.pages.first ?? PageRef(source: 0), clean = score.clean
         let task = Task.detached(priority: .utility) { () -> UIImage? in
             if let saved = UIImage(contentsOfFile: file.path) { return saved.preparingForDisplay() }
-            guard let document = ScoreDocument(url: source) else { return nil }
+            guard let document = ScoreDocument(url: source, clean: clean) else { return nil }
             let image = await document.render(.init(source: page.source, rotation: page.rotation, region: .full, pixelWidth: 480, paper: .white))
             if let data = image?.jpegData(compressionQuality: 0.8) { try? data.write(to: file, options: .atomic) }
             return image

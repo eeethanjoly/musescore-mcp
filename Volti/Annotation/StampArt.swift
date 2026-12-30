@@ -169,6 +169,19 @@ enum StampArt {
     private static func shape(_ name: String, size s: Double) -> Art {
         let p = CGMutablePath()
         let line = max(1.4, s * 0.035)
+        if let trace = TraceShape(key: name) {
+            for stroke in trace.strokes {
+                let q = stroke.map { CGPoint(x: $0.x * s, y: $0.y * s) }
+                p.move(to: q[0])
+                if q.count == 1 { p.addLine(to: q[0]) }
+                // On passe par les milieux : la courbe reste souple, sans angle.
+                for i in q.indices.dropFirst() {
+                    let middle = CGPoint(x: (q[i - 1].x + q[i].x) / 2, y: (q[i - 1].y + q[i].y) / 2)
+                    p.addQuadCurve(to: i == q.count - 1 ? q[i] : middle, control: q[i - 1])
+                }
+            }
+            return Art(path: p, strokeWidth: CGFloat(trace.width * s))
+        }
         switch name {
         case "crescendo":
             p.move(to: CGPoint(x: s / 2, y: -s * 0.1)); p.addLine(to: CGPoint(x: -s / 2, y: 0)); p.addLine(to: CGPoint(x: s / 2, y: s * 0.1))

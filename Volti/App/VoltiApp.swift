@@ -1,3 +1,4 @@
+import CoreSpotlight
 import SwiftUI
 
 @main
@@ -9,11 +10,14 @@ struct VoltiApp: App {
         WindowGroup {
             Group {
                 switch boot.result {
-                case let .success(app): RootView().environment(app)
+                case let .success(app): MainWindow().environment(app)
                 case let .failure(error): StartFailure(message: error.localizedDescription)
                 }
             }
             .tint(.crayonBleu)
+        }
+        WindowGroup("Partition", id: SecondWindow.id, for: UUID.self) { $score in
+            if case let .success(app) = boot.result { SecondWindow(score: score).environment(app).tint(.crayonBleu) }
         }
         .onChange(of: phase) { _, new in
             guard case let .success(app) = boot.result else { return }
@@ -57,6 +61,61 @@ private struct StartFailure: View {
     }
 }
 
+/// La première fenêtre porte la bibliothèque ; les suivantes servent à garder une autre partition sous les yeux.
+private struct MainWindow: View {
+    @Environment(AppModel.self) private var app
+    @State private var token = UUID()
+
+    var body: some View {
+        Group {
+            if app.principal == nil || app.principal == token { RootView() } else { SecondWindow(score: nil) { app.principal = token } }
+        }
+        .onAppear { if app.principal == nil { app.principal = token } }
+        .onDisappear { if app.principal == token { app.principal = nil } }
+    }
+}
+
+/// Une partition dans sa propre fenêtre, à côté de la principale. Sans métronome ni son : ils restent dans la première.
+struct SecondWindow: View {
+    static let id = "partition"
+    @Environment(AppModel.self) private var app
+    let score: UUID?
+    var takeOver: (() -> Void)?
+    @State private var reader: ReaderModel?
+    @State private var search = ""
+    @State private var opened = false
+
+    var body: some View {
+        Group {
+            if let reader {
+                ReaderScreen(model: reader)
+            } else {
+                NavigationStack {
+                    List(app.library.find(.all, text: search, sort: .title)) { s in
+                        Button { open(s.id) } label: { ScoreRow(score: s, isSelected: nil).contentShape(Rectangle()) }.buttonStyle(.plain)
+                    }
+                    .searchable(text: $search, prompt: "Titre, compositeur…")
+                    .navigationTitle("Autre partition")
+                    .toolbar { if let takeOver { Button("Bibliothèque complète") { takeOver() } } }
+                }
+            }
+        }
+        .onAppear {
+            guard !opened else { return }
+            opened = true
+            if let score { open(score) }
+        }
+        .onDisappear { reader?.persist() }
+    }
+
+    private func open(_ id: UUID) {
+        guard app.library.scores[id] != nil else { return }
+        let model = ReaderModel(app: app, items: [QueueItem(score: id)], isMain: false)
+        model.onClose = { reader = nil }
+        reader = model
+    }
+}
+
 struct RootView: View {
     @Environment(AppModel.self) private var app
 
@@ -71,6 +130,9 @@ struct RootView: View {
             }
             .overlay(alignment: .bottom) { if app.reader == nil { toast(app) } }
             .onOpenURL { app.open(url: $0) }
+            .onContinueUserActivity(CSSearchableItemActionType) { activity in
+                if let id = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String { app.open(spotlight: id) }
+            }
             .alert("Relier cet appareil ?", isPresented: Binding(get: { app.invitation != nil }, set: { if !$0 { app.invitation = nil } })) {
                 Button("Annuler", role: .cancel) { app.invitation = nil }
                 Button("Relier") {

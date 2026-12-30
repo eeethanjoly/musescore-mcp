@@ -113,6 +113,7 @@ struct ReaderScreen: View {
         } else if model.isChromeVisible {
             VStack(spacing: 0) {
                 TopBar(model: model)
+                if model.hasTabs { TabStrip(model: model).padding(.top, 8) }
                 Spacer()
                 if model.returnPage != nil { comeBack }
                 if model.guide != nil { GuideBar(model: model).padding(.bottom, 8) }
@@ -189,7 +190,10 @@ private struct UnlockButton: View {
 
 private struct TopBar: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.supportsMultipleWindows) private var supportsWindows
     @Bindable var model: ReaderModel
+    @State private var pickingTab = false
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
@@ -211,7 +215,7 @@ private struct TopBar: View {
             Spacer(minLength: 8)
             if model.score != nil {
                 HStack(spacing: 0) {
-                    if model.guide != nil || model.timedTrack == nil {
+                    if !model.isMain { EmptyView() } else if model.guide != nil || model.timedTrack == nil {
                         BarButton(title: model.guide == nil ? "Suivre au métronome" : "Arrêter le suivi", systemImage: model.guide == nil ? "play.fill" : "stop.fill", isOn: model.guide != nil) { model.toggleGuide() }
                             .accessibilityIdentifier("suivre-metronome")
                     } else {
@@ -220,9 +224,11 @@ private struct TopBar: View {
                     }
                     BarButton(title: "Annoter", systemImage: "pencil.tip.crop.circle", tint: .crayonRouge) { model.annotate(pageAt: model.position.page) }
                         .accessibilityIdentifier("annoter")
-                    BarButton(title: "Métronome", systemImage: "metronome", isOn: app.metronome.isRunning) { model.panel = .metronome }
-                        .accessibilityIdentifier("metronome")
-                    toolsMenu
+                    if model.isMain {
+                        BarButton(title: "Métronome", systemImage: "metronome", isOn: app.metronome.isRunning) { model.panel = .metronome }
+                            .accessibilityIdentifier("metronome")
+                        toolsMenu
+                    }
                     BarButton(title: "Affichage", systemImage: "book.pages") { model.panel = .display }
                         .accessibilityIdentifier("affichage")
                     moreMenu
@@ -245,6 +251,7 @@ private struct TopBar: View {
             Button("Clavier et diapason", systemImage: "pianokeys") { model.panel = .keyboard }
             Button("Enregistrements", systemImage: "waveform") { model.panel = .audio }
             Button("Tourner sans les mains", systemImage: "face.smiling") { model.panel = .handsFree }
+            Button("Relier des iPad", systemImage: "ipad.landscape.and.ipad") { model.panel = .link }
         } label: { menuIcon("music.note") }
         .accessibilityLabel("Outils")
         .accessibilityIdentifier("outils")
@@ -255,6 +262,8 @@ private struct TopBar: View {
             Button("Fiche de la partition", systemImage: "info.circle") { model.panel = .info }
             Button("Pages, signets, ordre", systemImage: "square.grid.2x2") { model.panel = .pages }
             if model.isSetlist { Button("Setlist", systemImage: "list.number") { model.panel = .setlist } }
+            if !model.isSetlist { Button("Ouvrir une autre partition à côté…", systemImage: "plus.square.on.square") { pickingTab = true } }
+            if model.isMain, supportsWindows, let id = model.score?.id { Button("Ouvrir dans une nouvelle fenêtre", systemImage: "macwindow.badge.plus") { openWindow(id: SecondWindow.id, value: id) } }
             Divider()
             Button("Mode concert", systemImage: "lock") {
                 withAnimation { model.isChromeVisible = false; model.isLocked = true }
@@ -264,6 +273,7 @@ private struct TopBar: View {
         } label: { menuIcon("ellipsis") }
         .accessibilityLabel("Plus")
         .accessibilityIdentifier("plus")
+        .sheet(isPresented: $pickingTab) { ScorePicker { model.addTabs($0) }.environment(app).tint(.crayonBleu) }
     }
 
     private func menuIcon(_ name: String) -> some View {
@@ -361,6 +371,38 @@ private struct BottomBar: View {
     private func index(at x: CGFloat, width: CGFloat) -> Int {
         guard count > 1 else { return 0 }
         return min(max(Int((x / width * CGFloat(count - 1)).rounded()), 0), count - 1)
+    }
+}
+
+/// Les partitions ouvertes côte à côte.
+private struct TabStrip: View {
+    @Environment(AppModel.self) private var app
+    let model: ReaderModel
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 2) {
+                ForEach(Array(model.items.enumerated()), id: \.element.id) { index, item in
+                    let isCurrent = index == model.itemIndex
+                    HStack(spacing: 0) {
+                        Button { model.go(toItem: index) } label: {
+                            Text(item.score.flatMap { app.library.scores[$0]?.title } ?? "Partition").font(.subheadline.weight(isCurrent ? .semibold : .regular)).lineLimit(1)
+                                .frame(maxWidth: 220).padding(.leading, 14).frame(minHeight: 40).contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressedScale())
+                        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+                        Button { model.closeTab(index) } label: { Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).frame(width: 34, height: 40).contentShape(Rectangle()) }
+                            .buttonStyle(PressedScale())
+                            .accessibilityLabel("Fermer cet onglet")
+                    }
+                    .background(isCurrent ? Color.crayonBleu.opacity(0.16) : .clear, in: Capsule())
+                }
+            }
+            .padding(3)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: 720)
+        .floatingBar(in: Capsule())
     }
 }
 

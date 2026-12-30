@@ -12,6 +12,7 @@ struct ToolPanel: View {
             case .tuner: TunerPanel()
             case .keyboard: KeyboardPanel()
             case .handsFree: HandsFreePanel()
+            case .link: LinkPanel()
             case .display: if let reader { DisplayPanel(reader: reader) }
             case .pages: if let reader { PagesPanel(reader: reader) }
             case .audio: if let reader { AudioPanel(reader: reader) }
@@ -59,7 +60,7 @@ struct MetronomePanel: View {
                     Button { metronome.tap() } label: { Text("Taper le tempo").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
                 }
                 .controlSize(.large)
-                if let reader, reader.score != nil { GuideSection(reader: reader) }
+                if let reader, reader.isMain, reader.score != nil { GuideSection(reader: reader) }
                 VStack(spacing: 12) {
                     Stepper("Mesure à \(metronome.beat.beatsPerBar) temps", value: $metronome.beat.beatsPerBar, in: 1...12)
                     Picker("Subdivision", selection: $metronome.beat.subdivision) {

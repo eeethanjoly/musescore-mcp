@@ -186,6 +186,8 @@ struct FacetList: View {
 /// Les partitions, en vignettes ou en liste.
 struct ScoreCollection: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.supportsMultipleWindows) private var supportsWindows
     let filter: LibraryFilter
 
     @State private var search = ""
@@ -355,6 +357,7 @@ struct ScoreCollection: View {
 
     @ViewBuilder private func menu(_ score: Score) -> some View {
         Button("Ouvrir", systemImage: "book") { app.open(score) }
+        if supportsWindows { Button("Ouvrir dans une nouvelle fenêtre", systemImage: "macwindow.badge.plus") { openWindow(id: SecondWindow.id, value: score.id) } }
         Button("Fiche", systemImage: "info.circle") { sheet = .info(score.id) }
         Button(score.isFavorite ? "Retirer des favoris" : "Favori", systemImage: score.isFavorite ? "heart.slash" : "heart") {
             app.library.update(score.id) { $0.isFavorite.toggle() }

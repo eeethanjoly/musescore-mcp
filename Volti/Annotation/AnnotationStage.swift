@@ -48,6 +48,9 @@ final class AnnotationModel {
 
     init(layer: UUID) { self.layer = layer }
 
+    /// Annotations copiées d'une page, à coller sur une autre.
+    static var copied: LayerContent?
+
     static let colors = ["D8402B", "2A4B9B", "1A1D24", "1E8A5A", "8A3FB0", "E08A00"]
 }
 
@@ -366,6 +369,33 @@ final class AnnotationStage: UIViewController, PKCanvasViewDelegate, PKToolPicke
     func deleteSelection() {
         guard let id = board.selection else { return }
         commit(board.stamps.filter { $0.id != id }, name: "Supprimer")
+    }
+
+    func duplicateSelection() {
+        guard let s = board.stamps.first(where: { $0.id == board.selection }) else { return }
+        var copy = s
+        copy.id = UUID()
+        copy.x = min(s.x + 18, pageSize.width)
+        copy.y = min(s.y + 18, pageSize.height)
+        commit(board.stamps + [copy], name: "Dupliquer")
+        board.selection = copy.id
+    }
+
+    func copyPage() {
+        flush()
+        AnnotationModel.copied = desk.content(page: page.id, layer: model.layer)
+    }
+
+    /// Ajoute les annotations copiées à celles de la page, au même endroit.
+    func pastePage() {
+        guard let copied = AnnotationModel.copied else { return }
+        if !copied.stamps.isEmpty { commit(board.stamps + copied.stamps.map { var s = $0; s.id = UUID(); return s }, name: "Coller") }
+        if let ink = InkRenderer.drawing(copied.ink), !ink.strokes.isEmpty {
+            let old = canvas.drawing
+            history.registerUndo(withTarget: self) { target in target.canvas.drawing = old }
+            canvas.drawing = old.appending(ink)
+        }
+        updateUndo()
     }
 
     func clearPage() {

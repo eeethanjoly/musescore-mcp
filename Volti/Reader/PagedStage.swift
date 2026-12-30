@@ -46,6 +46,7 @@ protocol StageDelegate: AnyObject {
     func viewportChanged(_ size: CGSize)
     func keyPressed(_ code: Int) -> Bool
     func pencilDoubleTapped()
+    func pencilSqueezed()
     func annotate(pageAt index: Int)
     /// Appui long sur la page : jouer à partir de cette mesure.
     func held(page: UUID, at position: CGPoint)
@@ -383,4 +384,6 @@ final class PagedStage: PedalController, Stage, UIGestureRecognizerDelegate, UIP
     override func pedal(_ code: Int) -> Bool { delegate?.keyPressed(code) ?? false }
 
     func pencilInteractionDidTap(_ interaction: UIPencilInteraction) { delegate?.pencilDoubleTapped() }
+    @available(iOS 17.5, *)
+    func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveSqueeze squeeze: UIPencilInteraction.Squeeze) { if squeeze.phase == .ended { delegate?.pencilSqueezed() } }
 }

@@ -15,6 +15,11 @@ final class AppModel {
     let recorder = PracticeRecorder()
     let faces = FaceTurner()
     let midi = MIDIHub()
+    let link = LinkHub()
+    @ObservationIgnored private let spotlight = Spotlight()
+    @ObservationIgnored private var desks = NSMapTable<NSString, InkDesk>.strongToWeakObjects()
+    /// La fenêtre qui montre la bibliothèque et le lecteur principal.
+    var principal: UUID?
     /// Celui qui répond aux raccourcis de Siri.
     private(set) static weak var current: AppModel?
     @ObservationIgnored let thumbnails: Thumbnails
@@ -34,7 +39,11 @@ final class AppModel {
         let p = preferences.value
         metronome.volume = p.clickVolume
         metronome.sound = p.clickSound
-        library.onLocalChange = { [weak self] in self?.sync.syncSoon() }
+        library.onLocalChange = { [weak self] in
+            guard let self else { return }
+            sync.syncSoon()
+            spotlight.refresh(library)
+        }
         library.onFailure = { [weak self] in self?.say($0, tone: .problem) }
         sync.onChange = { [weak self] in self?.remoteChanged($0) }
         player.onTurn = { [weak self] in self?.reader?.go(toPageID: $0) }
@@ -43,6 +52,12 @@ final class AppModel {
         metronome.onStop = { [weak self] in self?.reader?.clearGuide() }
         midi.onMessage = { [weak self] in self?.received($0) }
         midi.channel = p.midiChannel
+        link.onCue = { [weak self] in self?.follow($0) }
+        link.onFile = { [weak self] in self?.receive($0, for: $1) }
+        link.fileFor = { [weak self] id in
+            guard let self, let score = reader?.score, score.id == id, library.isAvailable(score) else { return nil }
+            return library.blobs.url(score.file)
+        }
         if !p.midi.isEmpty || library.scores.values.contains(where: { $0.program != nil }) { midi.start() }
         Self.current = self
         faces.onTurn = { [weak self] in self?.reader?.turn($0 == .next ? 1 : -1) }
@@ -93,6 +108,41 @@ final class AppModel {
     func applyFaceGesture() {
         let p = preferences.value
         if reader != nil, p.face != .off { faces.start(p.face, sensitivity: p.faceSensitivity) } else { faces.stop() }
+    }
+
+    /// Deux fenêtres sur la même partition partagent les mêmes calques : aucun trait n'écrase l'autre.
+    func desk(for score: UUID) -> InkDesk {
+        let key = score.uuidString as NSString
+        if let known = desks.object(forKey: key) { return known }
+        let new = InkDesk(score: score, library: library)
+        desks.setObject(new, forKey: key)
+        return new
+    }
+
+    func open(spotlight id: String) {
+        if let score = UUID(uuidString: id).flatMap({ library.scores[$0] }) { reader?.close(); open(score) }
+    }
+
+    // MARK: iPad reliés
+
+    private func follow(_ cue: PageCue) {
+        guard let score = library.scores[cue.score] ?? library.score(withFile: cue.hash) else { link.ask(for: cue); return }
+        if reader?.score?.id != score.id {
+            if case .annotating = reader?.mode { return }
+            reader?.close()
+            open(score)
+        }
+        reader?.show(cue)
+    }
+
+    /// Une partition reçue de l'iPad qui dirige. Son empreinte doit être celle annoncée.
+    private func receive(_ file: URL, for cue: PageCue) {
+        guard library.scores[cue.score] == nil, let ref = try? library.blobs.add(fileAt: file, ext: "pdf"), ref.hash == cue.hash,
+              let document = ScoreDocument(url: library.blobs.url(ref)) else { say("La partition n'a pas pu être reçue.", tone: .problem); return }
+        var score = Score(id: cue.score, title: String(cue.title.prefix(300)), composer: String(cue.composer.prefix(300)), file: ref)
+        score.reconcilePages(pdfPageCount: document.pageCount)
+        library.save(score)
+        follow(cue)
     }
 
     // MARK: MIDI

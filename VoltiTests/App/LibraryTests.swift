@@ -88,6 +88,54 @@ struct LibraryTests {
         #expect(library.scores.count == 4, "les originaux restent")
     }
 
+    @Test("nettoyer un scan : papier plus blanc, encre plus noire") func cleaning() async throws {
+        let url = try Fixture.folder().appendingPathComponent("gris.pdf")
+        var box = CGRect(x: 0, y: 0, width: 300, height: 400)
+        let c = try #require(CGContext(url as CFURL, mediaBox: &box, nil))
+        c.beginPDFPage(nil)
+        c.setFillColor(gray: 0.8, alpha: 1); c.fill(box)
+        c.setFillColor(gray: 0.35, alpha: 1); c.fill(CGRect(x: 100, y: 150, width: 100, height: 100))
+        c.endPDFPage(); c.closePDF()
+        func tones(_ clean: Int) async throws -> (paper: CGFloat, ink: CGFloat) {
+            let image = try #require(await ScoreDocument(url: url, clean: clean)?.render(.init(source: 0, rotation: 0, region: .full, pixelWidth: 300, paper: .white)))
+            return (try Fixture.luminance(image, 0.1, 0.1), try Fixture.luminance(image, 0.5, 0.5))
+        }
+        let raw = try await tones(0), soft = try await tones(1), hard = try await tones(3)
+        #expect(abs(raw.paper - 0.8) < 0.05 && abs(raw.ink - 0.35) < 0.05)
+        #expect(soft.paper > raw.paper && soft.ink < raw.ink)
+        #expect(hard.paper > 0.98 && hard.ink < 0.15)
+    }
+
+    @Test("suivre un autre iPad : bonne partition, bonne page") func following() async throws {
+        let app = try AppModel(root: try Fixture.folder(), defaults: try #require(UserDefaults(suiteName: "volti.test.\(UUID())")))
+        let id = try #require(try await Importer(library: app.library).add(try Fixture.pdf(pages: 3), name: "Aria.pdf"))
+        let score = try #require(app.library.scores[id])
+        let cue = PageCue(score: UUID(), hash: score.file.hash, title: "Aria", composer: "", page: UUID(), source: 2, index: 2)
+        app.link.onCue(cue)
+        #expect(app.reader?.score?.id == id && app.reader?.position.page == 2, "même PDF importé à part : reconnu par son empreinte")
+        app.reader?.close()
+    }
+
+    @Test("onglets : chacun garde sa page") func tabs() async throws {
+        let app = try AppModel(root: try Fixture.folder(), defaults: try #require(UserDefaults(suiteName: "volti.test.\(UUID())")))
+        let importer = Importer(library: app.library)
+        let a = try #require(try await importer.add(try Fixture.pdf(pages: 3), name: "A.pdf")), b = try #require(try await importer.add(try Fixture.pdf(pages: 2), name: "B.pdf"))
+        app.open(try #require(app.library.scores[a]))
+        let reader = try #require(app.reader)
+        reader.setLayout(.single)
+        reader.go(toPage: 2)
+        reader.addTabs([b])
+        #expect(reader.hasTabs && reader.score?.id == b)
+        reader.go(toPage: 1)
+        #expect(!reader.turn(1), "au bout d'un onglet, on ne saute pas dans l'autre")
+        reader.go(toItem: 0)
+        #expect(reader.score?.id == a && reader.position.page == 2)
+        reader.closeTab(0)
+        #expect(!reader.hasTabs && reader.score?.id == b && reader.position.page == 1)
+        reader.close()
+        #expect(app.reader == nil)
+    }
+
     @Test("le sommaire d'un recueil devient des signets") func outline() async throws {
         let document = try #require(PDFDocument(url: try Fixture.pdf(pages: 4)))
         let root = PDFOutline()

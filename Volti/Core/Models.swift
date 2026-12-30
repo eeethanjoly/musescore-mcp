@@ -202,6 +202,8 @@ struct Score: Codable, Hashable, Identifiable, Sendable {
     var bars: [String: Int] = [:]
     /// Programme MIDI (1...128) : envoyé à l'ouverture, et qui ouvre la partition quand on le reçoit.
     var program: Int?
+    /// Nettoyage d'un scan : 0 = tel quel, 3 = papier bien blanc et encre bien noire.
+    var clean: Int = 0
     /// À la corbeille depuis ce jour.
     var deletedAt: Date?
 
@@ -242,6 +244,7 @@ struct Score: Codable, Hashable, Identifiable, Sendable {
         origin = c.optional(.origin)
         bars = c.or(.bars, [:])
         program = c.optional(.program).map { min(max($0, 1), 128) }
+        clean = min(max(c.or(.clean, 0), 0), 3)
         deletedAt = c.optional(.deletedAt)
     }
 

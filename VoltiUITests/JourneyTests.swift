@@ -305,6 +305,37 @@ final class JourneyTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["La corbeille est vide"].exists)
     }
 
+    func test13TabsStampsAndLink() {
+        launch("-exemples")
+        openPrelude()
+        app.buttons["plus"].tap()
+        app.buttons["Ouvrir une autre partition à côté…"].tap(); settle(1.2)
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Menuet'")).allElementsBoundByIndex.last(where: \.isHittable)?.tap(); settle()
+        app.buttons["Ajouter"].firstMatch.tap(); settle(2)
+        shot("42-onglets")
+        XCTAssertEqual(app.buttons.matching(identifier: "Fermer cet onglet").count, 2)
+        app.buttons["Fermer cet onglet"].firstMatch.tap(); settle()
+        XCTAssertFalse(app.buttons["Fermer cet onglet"].exists)
+        app.buttons["outils"].tap()
+        app.buttons["Relier des iPad"].tap(); settle(1)
+        app.buttons["Cet iPad dirige"].tap(); settle(1.5)
+        shot("43-relier")
+        app.buttons["Arrêter"].firstMatch.tap(); settle()
+        app.buttons["OK"].firstMatch.tap(); settle()
+        app.buttons["annoter"].tap(); settle(1.5)
+        app.buttons["outil-symbols"].tap(); settle()
+        app.buttons["Les miens"].firstMatch.tap(); settle()
+        app.buttons["dessiner-tampon"].tap(); settle(1.5)
+        let sheet = app.windows.firstMatch
+        let from = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.42, dy: 0.45)), to = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.58, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: to); settle(3)
+        shot("44-dessiner-tampon")
+        app.buttons["Garder"].tap(); settle(1.5)
+        tapPage(0.5, 0.5); settle(1)
+        tapPage(0.2, 0.62); settle(1)
+        shot("45-tampon-pose")
+    }
+
     func test10Practice() {
         XCUIDevice.shared.orientation = .landscapeLeft
         launch("-exemples", "-travail")

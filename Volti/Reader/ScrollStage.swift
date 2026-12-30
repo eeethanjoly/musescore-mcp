@@ -268,4 +268,6 @@ final class ScrollStage: PedalController, RollingStage, UIScrollViewDelegate, UI
     override func pedal(_ code: Int) -> Bool { delegate?.keyPressed(code) ?? false }
 
     func pencilInteractionDidTap(_ interaction: UIPencilInteraction) { delegate?.pencilDoubleTapped() }
+    @available(iOS 17.5, *)
+    func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveSqueeze squeeze: UIPencilInteraction.Squeeze) { if squeeze.phase == .ended { delegate?.pencilSqueezed() } }
 }

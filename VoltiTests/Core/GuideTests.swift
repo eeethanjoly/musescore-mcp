@@ -161,3 +161,31 @@ struct MIDITests {
         #expect(MIDIMessage.note(60).label == "do3")
     }
 }
+
+@Suite("iPad reliés et tampons")
+struct LinkTests {
+    @Test("même page, ou page d'après sur deux iPad côte à côte") func cues() throws {
+        var s = Score(title: "A", file: FileRef(hash: "h", ext: "pdf", size: 1))
+        s.reconcilePages(pdfPageCount: 3)
+        var cue = PageCue(score: s.id, hash: "h", title: "A", composer: "", page: s.pages[1].id, source: 1, index: 1, half: true)
+        #expect(cue.target(in: s.pages) == ReadingPosition(page: 1, half: true))
+        // Même PDF importé séparément : les pages n'ont pas les mêmes identifiants.
+        var other = Score(title: "A", file: s.file)
+        other.reconcilePages(pdfPageCount: 3)
+        #expect(cue.target(in: other.pages)?.page == 1)
+        cue.isSpread = true
+        #expect(cue.target(in: s.pages) == ReadingPosition(page: 2))
+        cue.page = s.pages[2].id
+        #expect(cue.target(in: s.pages) == nil && cue.target(in: []) == nil)
+        for m in [LinkMessage.cue(cue), .need(s.id)] { #expect(try JSONDecoder.volti.decode(LinkMessage.self, from: JSONEncoder.volti.encode(m)) == m) }
+    }
+
+    @Test("un dessin devient une ligne de texte, et inversement") func traces() throws {
+        let circle = (0...60).map { i in TraceShape.Point(x: 100 + 50 * cos(Double(i) / 60 * 2 * .pi), y: 40 + 20 * sin(Double(i) / 60 * 2 * .pi)) }
+        let shape = try #require(TraceShape(strokes: [circle, [.init(x: 100, y: 40)]], width: 4))
+        #expect(shape.width == 0.04 && shape.strokes.count == 2 && shape.strokes[0].allSatisfy { abs($0.x) <= 0.5 && abs($0.y) <= 0.21 })
+        let back = try #require(TraceShape(key: shape.key))
+        #expect(back.strokes[0].count == shape.strokes[0].count && abs(back.strokes[0][5].x - shape.strokes[0][5].x) < 0.001)
+        #expect(TraceShape(key: "crescendo") == nil && TraceShape(key: "trace|0.1|") == nil && TraceShape(key: "trace|0.1|9,9") == nil && TraceShape(strokes: [], width: 1) == nil)
+    }
+}

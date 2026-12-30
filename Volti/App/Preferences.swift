@@ -32,6 +32,13 @@ struct SavedTool: Codable, Equatable, Sendable {
     var width: Double = 3
 }
 
+/// Un tampon dessiné par le musicien.
+struct CustomStamp: Codable, Equatable, Identifiable, Sendable {
+    var id = UUID()
+    var key: String
+    var size: Double
+}
+
 struct Preferences: Codable, Equatable, Sendable {
     var portrait: LayoutMode = .single
     var landscape: LayoutMode = .double
@@ -66,6 +73,7 @@ struct Preferences: Codable, Equatable, Sendable {
     /// Pendant le suivi, le métronome sonne toujours, ou seulement au décompte.
     var clicksWhileGuiding = true
     var tool = SavedTool()
+    var stamps: [CustomStamp] = []
 
     var librarySort: LibrarySort = .title
     var libraryAsList = false
@@ -108,6 +116,7 @@ struct Preferences: Codable, Equatable, Sendable {
         midi = c.or(.midi, d.midi)
         midiChannel = min(max(c.or(.midiChannel, d.midiChannel), 1), 16)
         tool = c.or(.tool, d.tool)
+        stamps = c.or(.stamps, d.stamps)
         librarySort = c.or(.librarySort, d.librarySort)
         libraryAsList = c.or(.libraryAsList, d.libraryAsList)
         dailyGoal = min(max(c.or(.dailyGoal, d.dailyGoal), 0), 600)

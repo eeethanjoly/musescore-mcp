@@ -11,7 +11,7 @@ struct QueueItem: Identifiable, Hashable {
 }
 
 enum ReaderPanel: String, Identifiable {
-    case display, pages, info, metronome, tuner, keyboard, audio, setlist, handsFree
+    case display, pages, info, metronome, tuner, keyboard, audio, setlist, handsFree, link
     var id: String { rawValue }
 }
 
@@ -27,6 +27,9 @@ final class ReaderModel: Identifiable, StageDelegate {
     private(set) var items: [QueueItem]
     private(set) var itemIndex = 0
     let setlist: UUID?
+    /// Le lecteur principal : lui seul commande le métronome, le son et les autres iPad.
+    let isMain: Bool
+    @ObservationIgnored var onClose: () -> Void = {}
 
     private(set) var loading: Loading = .ready
     private(set) var images: PageImages?
@@ -62,10 +65,11 @@ final class ReaderModel: Identifiable, StageDelegate {
     @ObservationIgnored private var openedAt: Date?
     @ObservationIgnored private var cropTask: Task<Void, Never>?
 
-    init(app: AppModel, items: [QueueItem], start: Int = 0, page: UUID? = nil, setlist: UUID? = nil) {
+    init(app: AppModel, items: [QueueItem], start: Int = 0, page: UUID? = nil, setlist: UUID? = nil, isMain: Bool = true) {
         self.app = app
         self.items = items
         self.setlist = setlist
+        self.isMain = isMain
         itemIndex = min(max(start, 0), max(items.count - 1, 0))
         openCurrent(at: page.map(StartPoint.page) ?? .resume, direction: 0)
     }
@@ -109,14 +113,14 @@ final class ReaderModel: Identifiable, StageDelegate {
             download(score, start: start)
             return
         }
-        guard let document = ScoreDocument(url: app.library.blobs.url(score.file)) else {
+        guard let document = ScoreDocument(url: app.library.blobs.url(score.file), clean: score.clean) else {
             images = nil; desk = nil; pages = []
             loading = .missing("Ce PDF est illisible ou protégé par un mot de passe.")
             return
         }
         app.library.update(scoreID) { $0.reconcilePages(pdfPageCount: document.pageCount) }
         images = PageImages(document: document)
-        desk = InkDesk(score: scoreID, library: app.library)
+        desk = app.desk(for: scoreID)
         loading = .ready
         refreshPages()
         let resume = app.library.local[scoreID]?.position ?? ReadingPosition(page: 0)
@@ -128,8 +132,9 @@ final class ReaderModel: Identifiable, StageDelegate {
         }
         openedAt = Date()
         app.library.markOpened(scoreID)
-        app.midi.announce(score.program)
-        if let beat = app.library.scores[scoreID]?.beat, !app.metronome.isRunning { app.metronome.beat = beat }
+        if isMain { app.midi.announce(score.program) }
+        broadcast()
+        if isMain, let beat = app.library.scores[scoreID]?.beat, !app.metronome.isRunning { app.metronome.beat = beat }
         computeCrop()
         findSystems()
         if let kit = score.kit { unpack(kit, of: scoreID) }
@@ -141,7 +146,7 @@ final class ReaderModel: Identifiable, StageDelegate {
         bandsTask?.cancel()
         bankPractice()
         if guide != nil { stopGuide() }
-        if app.player.score != nil, app.player.score == item?.score { app.player.unload() }
+        if isMain, app.player.score != nil, app.player.score == item?.score { app.player.unload() }
     }
 
     private func bankPractice() {
@@ -161,7 +166,8 @@ final class ReaderModel: Identifiable, StageDelegate {
         closeCurrent()
         autoScroll = false
         app.library.saveLocalNow()
-        app.endReading()
+        if isMain { app.endReading() }
+        onClose()
     }
 
     /// À appeler quand l'app passe en arrière-plan : rien ne doit rester en mémoire seulement.
@@ -289,10 +295,14 @@ final class ReaderModel: Identifiable, StageDelegate {
         if direction == 0 { autoScroll = false; return false }
         if layout.isRolling, let rolling {
             if rolling.step(direction) { return true }
-        } else if let next = direction > 0 ? flow.next(after: position) : flow.previous(before: position) {
+        } else if var next = direction > 0 ? flow.next(after: position) : flow.previous(before: position) {
+            // Deux iPad en livre ouvert : l'autre montre déjà la page suivante, on avance donc de deux.
+            if isMain, app.link.role == .leading, app.link.isSpread, layout == .single { next = (direction > 0 ? flow.next(after: next) : flow.previous(before: next)) ?? next }
             move(to: next, direction: direction)
             return true
         }
+        // Des onglets ne s'enchaînent pas : seule une setlist passe au morceau suivant.
+        guard isSetlist else { return false }
         if direction > 0, itemIndex + 1 < items.count { go(toItem: itemIndex + 1, at: .beginning, direction: 1); return true }
         if direction < 0, itemIndex > 0 { go(toItem: itemIndex - 1, at: .end, direction: -1); return true }
         return false
@@ -303,12 +313,14 @@ final class ReaderModel: Identifiable, StageDelegate {
         if let id = item?.score, item?.bookmark == nil { app.library.remember(p, in: id) }
         app.player.noteTurn(to: pages.indices.contains(p.page) ? pages[p.page].id : nil)
         push(direction: direction)
+        broadcast()
     }
 
     private func scrolled(to page: Int) {
         position = ReadingPosition(page: page)
         if let id = item?.score, item?.bookmark == nil { app.library.remember(position, in: id) }
         app.player.noteTurn(to: pages.indices.contains(page) ? pages[page].id : nil)
+        broadcast()
     }
 
     func go(toPage index: Int) {
@@ -320,7 +332,7 @@ final class ReaderModel: Identifiable, StageDelegate {
 
     func go(toPageID id: UUID) { if let i = pages.firstIndex(where: { $0.id == id }) { go(toPage: i) } }
 
-    func go(toItem index: Int) { go(toItem: index, at: .beginning, direction: index > itemIndex ? 1 : -1) }
+    func go(toItem index: Int) { go(toItem: index, at: isSetlist ? .beginning : .resume, direction: index > itemIndex ? 1 : -1) }
 
     private func go(toItem index: Int, at start: StartPoint, direction: Int) {
         guard items.indices.contains(index), index != itemIndex else { return }
@@ -329,6 +341,52 @@ final class ReaderModel: Identifiable, StageDelegate {
         itemIndex = index
         openCurrent(at: start, direction: direction)
         if old != index { UIAccessibility.post(notification: .announcement, argument: title) }
+    }
+
+    // MARK: Onglets
+
+    var hasTabs: Bool { !isSetlist && items.count > 1 }
+
+    /// Ouvre d'autres partitions à côté de celle-ci : on passe de l'une à l'autre en gardant la page.
+    func addTabs(_ scores: [UUID]) {
+        guard !isSetlist, !scores.isEmpty else { return }
+        let first = items.count
+        items.append(contentsOf: scores.map { QueueItem(score: $0) })
+        go(toItem: first)
+    }
+
+    func closeTab(_ index: Int) {
+        guard hasTabs, items.indices.contains(index) else { return }
+        if index == itemIndex { go(toItem: index == 0 ? 1 : index - 1) }
+        items.remove(at: index)
+        if index < itemIndex { itemIndex -= 1 }
+    }
+
+    // MARK: iPad reliés
+
+    /// Annonce la page affichée aux iPad qui suivent.
+    func broadcast() {
+        guard isMain, app.link.role == .leading, let score, pages.indices.contains(position.page) else { return }
+        let page = pages[position.page]
+        app.link.announce(PageCue(score: score.id, hash: score.file.hash, title: score.title, composer: score.composer, page: page.id, source: page.source,
+                                  index: score.pageIndex(page.id) ?? position.page, half: position.half))
+    }
+
+    /// Va à la page annoncée par l'iPad qui dirige.
+    func show(_ cue: PageCue) {
+        guard mode == .reading, let target = cue.target(in: pages) else { return }
+        let p = flow.normalized(target)
+        if p != position { move(to: p, direction: p.page >= position.page ? 1 : -1) }
+    }
+
+    // MARK: Nettoyer le scan
+
+    func setClean(_ level: Int) {
+        guard let id = score?.id, score?.clean != level else { return }
+        stage?.flush()
+        app.library.update(id) { $0.clean = level }
+        guard let document = ScoreDocument(url: app.library.blobs.url(score?.file ?? FileRef(hash: "", ext: "", size: 0)), clean: level) else { return }
+        images = PageImages(document: document)
     }
 
     func openLink(_ id: UUID) {
@@ -426,7 +484,7 @@ final class ReaderModel: Identifiable, StageDelegate {
 
     /// Lance le métronome et suit la partition mesure par mesure, à partir de la page ouverte.
     func startGuide() {
-        guard mode == .reading, pages.indices.contains(position.page) else { return }
+        guard isMain, mode == .reading, pages.indices.contains(position.page) else { return }
         let steps = guideSteps(), here = position.page
         let order = Dictionary(pages.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
         guard let first = here == 0 ? steps.indices.first : steps.firstIndex(where: { (order[$0.page] ?? 0) >= here }) else {
@@ -586,6 +644,9 @@ final class ReaderModel: Identifiable, StageDelegate {
         case .controls: toggleChrome()
         }
     }
+
+    /// Pression sur l'Apple Pencil Pro : annoter la page.
+    func pencilSqueezed() { if mode == .reading, !isLocked { annotate(pageAt: position.page) } }
 
     /// Deux tapes sur l'Apple Pencil : gomme, puis retour au crayon.
     func pencilDoubleTapped() {

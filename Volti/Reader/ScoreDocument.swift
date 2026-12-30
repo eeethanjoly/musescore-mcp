@@ -16,14 +16,17 @@ actor ScoreDocument {
 
     nonisolated let url: URL
     nonisolated let pageCount: Int
+    nonisolated let clean: Int
     /// Taille de chaque page du PDF, sa propre rotation comprise.
     nonisolated private let sizes: [CGSize]
     private let document: CGPDFDocument
 
-    init?(url: URL) {
+    /// - Parameter clean: nettoyage du scan, de 0 (aucun) à 3 (fort).
+    init?(url: URL, clean: Int = 0) {
         guard let document = CGPDFDocument(url as CFURL), !document.isEncrypted || document.isUnlocked,
               document.numberOfPages > 0 else { return nil }
         self.url = url
+        self.clean = clean
         self.document = document
         pageCount = document.numberOfPages
         sizes = (1...document.numberOfPages).map { n in
@@ -83,6 +86,21 @@ actor ScoreDocument {
         c.clip(to: page.getBoxRect(.cropBox))
         c.interpolationQuality = .high
         c.drawPDFPage(page)
+        c.restoreGState()
+        bleach(c, CGRect(origin: .zero, size: size))
+    }
+
+    /// Le gris du papier devient blanc, puis le gris de l'encre devient noir.
+    private func bleach(_ c: CGContext, _ rect: CGRect) {
+        guard clean > 0 else { return }
+        let (white, black): (CGFloat, CGFloat) = [(0.12, 0.82), (0.24, 0.66), (0.36, 0.5)][min(clean, 3) - 1]
+        c.saveGState()
+        c.setBlendMode(.colorDodge)
+        c.setFillColor(gray: white, alpha: 1)
+        c.fill(rect)
+        c.setBlendMode(.colorBurn)
+        c.setFillColor(gray: black, alpha: 1)
+        c.fill(rect)
         c.restoreGState()
     }
 
