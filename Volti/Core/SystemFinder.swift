@@ -32,7 +32,11 @@ enum SystemFinder {
         return pixels.withUnsafeBufferPointer { p in
             for y in 0..<h { for x in 0..<w {
                 let i = y * 2 * width + x * 2
-                half[y * w + x] = UInt8((Int(p[i]) + Int(p[i + 1]) + Int(p[i + width]) + Int(p[i + width + 1])) / 4)
+                var sum = Int(p[i])
+                sum += Int(p[i + 1])
+                sum += Int(p[i + width])
+                sum += Int(p[i + width + 1])
+                half[y * w + x] = UInt8(sum / 4)
             } }
             return half.withUnsafeBufferPointer { detect($0, w, h, fine: (p, width, height)) }
         }
@@ -154,7 +158,8 @@ enum SystemFinder {
             }
             // Cinq traits, et du vide entre eux.
             guard rows.allSatisfy({ ink[$0] > need }), (0..<4).allSatisfy({ k in
-                let middle = Int((a + (Double(k) + 0.5) * gap).rounded())
+                let half: Double = (Double(k) + 0.5) * gap
+                let middle = Int((a + half).rounded())
                 return ink[middle] * 2 < max(ink[rows[k]], ink[rows[k + 1]])
             }), rows.allSatisfy({ run($0) > need }) else { continue }
             found.append((Double(rows[0]), Double(rows[4])))
@@ -171,7 +176,9 @@ enum SystemFinder {
         guard let a = rough.first, let z = rough.last else { return ([], [], [], [], []) }
         let middle = (a.top + z.bottom) / 2
         // L'écart entre deux lignes de portée, mesuré sur les portées elles-mêmes, et l'épaisseur d'un trait fin.
-        let space = rough.map { $0.bottom - $0.top }.sorted()[rough.count / 2] / 4 > rawSpace * 0.6 ? rough.map { $0.bottom - $0.top }.sorted()[rough.count / 2] / 4 : rawSpace
+        let sizes: [Double] = rough.map { $0.bottom - $0.top }.sorted()
+        let measured: Double = sizes[sizes.count / 2] / 4
+        let space = measured > rawSpace * 0.6 ? measured : rawSpace
         let px = max(Int((space / 7.5).rounded()), 1)
         var slope = rawSlope
         /// Encre au point (x, y) de la page redressée, à un pixel près en largeur.
@@ -191,7 +198,11 @@ enum SystemFinder {
             var best = (slope: rawSlope, score: -1.0)
             for k in -8...8 {
                 slope = rawSlope + Double(k) * 0.4 / Double(width)
-                let score = [a.top, a.bottom, z.top, z.bottom].reduce(0.0) { sum, y in sum + Double((-4...4).map { weight(Int(y.rounded()) + $0) }.max() ?? 0) } - Double(abs(k)) * 0.5
+                var score = -Double(abs(k)) * 0.5
+                for y in [a.top, a.bottom, z.top, z.bottom] {
+                    let c = Int(y.rounded())
+                    score += Double((c - 4...c + 4).map(weight).max() ?? 0)
+                }
                 if score > best.score { best = (slope, score) }
             }
             slope = best.slope
@@ -215,7 +226,8 @@ enum SystemFinder {
         }
 
         // Où commence et où finit la portée du haut : trois lignes sur cinq suffisent, une photocopie en efface des bouts.
-        let lines = (0...4).map { Int((first.top + Double($0) * (first.bottom - first.top) / 4).rounded()) }
+        let step: Double = (first.bottom - first.top) / 4
+        let lines = (0...4).map { (k: Int) -> Int in Int((first.top + Double(k) * step).rounded()) }
         func onStaff(_ x: Int) -> Bool { lines.reduce(0) { n, line in n + ((line - px...line + px).contains { ink(x, $0, wide: false) } ? 1 : 0) } >= 3 }
         var run = 0, hole = 0, left: Int?, right = 0
         for x in 1..<(width - 1) {
@@ -257,7 +269,8 @@ enum SystemFinder {
                 guard !columns.isEmpty else { continue }
                 // Interligne par interligne, et juste au-dessus et au-dessous ; les lignes elles-mêmes ne disent rien.
                 for k in -1...4 {
-                    let rows = Int((first.top + (Double(k) + (k < 0 ? 0.55 : 0.2)) * gap).rounded(.up))...Int((first.top + (Double(k) + (k > 3 ? 0.45 : 0.8)) * gap).rounded(.down))
+                    let low: Double = Double(k) + (k < 0 ? 0.55 : 0.2), high: Double = Double(k) + (k > 3 ? 0.45 : 0.8)
+                    let rows = Int((first.top + low * gap).rounded(.up))...Int((first.top + high * gap).rounded(.down))
                     var n = 0, all = 0
                     for y in rows { for d in columns { all += 1; if ink(from + sign * d, y, wide: false) { n += 1 } } }
                     if n * 3 > all { return true }
@@ -340,12 +353,18 @@ enum SystemFinder {
         }
         let low = Int(ceiling.rounded()), high = Int(first.top - space * 1.1), piece = max(6 * px, 8)
         guard low < high else { return (edges, Array(opens), closes, [], []) }
-        let sample = stride(from: low, to: high, by: 2).flatMap { y in stride(from: Int(left), to: right, by: 11).map { light($0, y) } }.sorted()
+        var sample: [Int] = []
+        for y in stride(from: low, to: high, by: 2) { for x in stride(from: left, to: right, by: 11) { sample.append(light(x, y)) } }
+        sample.sort()
         let paper = sample.isEmpty ? 255 : sample[sample.count / 2]
         let pale = max((paper - Int(dark)) * 2 / 5, 7)
         /// Un bout de trait couché ou debout, nettement plus sombre que le papier des deux côtés.
         func stroke(_ x: Int, _ y: Int, upright: Bool, length: Int) -> Bool {
-            func mean(_ off: Int) -> Int { (0..<length).reduce(0) { $0 + (upright ? light(x + off, y + $1) : light(x + $1, y + off)) } / length }
+            func mean(_ off: Int) -> Int {
+                var sum = 0
+                for d in 0..<length { sum += upright ? light(x + off, y + d) : light(x + d, y + off) }
+                return sum / length
+            }
             return (-px...px).contains { k in
                 let here = mean(k) + pale
                 return here < mean(k - 4 * px) && here < mean(k + 4 * px)
