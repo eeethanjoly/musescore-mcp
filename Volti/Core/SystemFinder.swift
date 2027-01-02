@@ -311,6 +311,10 @@ enum SystemFinder {
                     while n < Int(space), ink(center, Int(y.rounded()) + sign * (n + 1), wide: true) { n += 1 }
                     return n
                 }
+                // Une blanche posée dans le premier ou le dernier interligne : sa queue s'arrête juste avant la ligne du bord.
+                let edge = space * 0.45, line = Double(px)
+                func reaches(_ a: Double, _ b: Double) -> Bool { (center - 1...center + 1).contains { filled($0, a, b, wide: false) > 0.7 } }
+                guard reaches(first.top + line, first.top + edge), reaches(last.bottom - edge, last.bottom - line) else { continue }
                 guard max(beyond(first.top, -1), beyond(last.bottom, 1)) <= max(Int((space * 0.42).rounded()), 2 * px), !carriesNote(x, end) else { continue }
             }
             found.append(Double(center))

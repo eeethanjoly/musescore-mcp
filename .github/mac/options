@@ -1,1 +1,2 @@
 ipad=iPad Air 11
+tests=JourneyTests/test03Layouts JourneyTests/test09RibbonAndHalf JourneyTests/test11GuideOnPlainPDF JourneyTests/test13TabsStampsAndLink

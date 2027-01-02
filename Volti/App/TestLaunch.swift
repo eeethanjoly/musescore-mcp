@@ -24,7 +24,7 @@ struct TestLaunch {
                 if arguments.contains("-sans-minutage") {
                     // Comme de simples PDF : les mesures doivent se trouver toutes seules.
                     for id in app.library.scores.keys {
-                        app.library.update(id) { $0.timing = nil; $0.audio = []; $0.kit = nil; $0.beat = Beat(bpm: 240, beatsPerBar: 4) }
+                        app.library.update(id) { $0.timing = nil; $0.audio = []; $0.kit = nil; $0.beat = Beat(bpm: 160, beatsPerBar: 4) }
                     }
                 }
                 let scores = app.library.find(.all, text: "", sort: .title)

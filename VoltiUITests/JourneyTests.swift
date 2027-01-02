@@ -273,7 +273,7 @@ final class JourneyTests: XCTestCase {
         settle(4)
         shot("38-suivi-metronome")
         let turned = expectation(for: NSPredicate(format: "label == '2 / 3'"), evaluatedWith: counter)
-        wait(for: [turned], timeout: 60)
+        wait(for: [turned], timeout: 90)
         settle(1)
         shot("39-suivi-metronome-tourne")
         app.buttons["fin-suivi-metronome"].tap(); settle()
