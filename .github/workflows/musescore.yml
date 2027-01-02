@@ -33,3 +33,14 @@ jobs:
           }
           & .\PC\Volti-MuseScore.ps1 -Dossier PC\essais -Sortie PC\essais\volti -SansQuestion
           Get-ChildItem PC\essais\volti | ForEach-Object { "$($_.Name) $($_.Length)"; tar.exe -tvf $_.FullName }
+      # Partitions inventées pour les essais : le PDF et l'ordre des mesures, lisibles dans le journal.
+      - name: Montrer les mesures
+        shell: pwsh
+        run: |
+          foreach ($v in Get-ChildItem PC\essais\volti -Filter 'mesures-*.volti') {
+            $d = Join-Path $env:RUNNER_TEMP $v.BaseName; New-Item -ItemType Directory $d | Out-Null
+            C:\Windows\System32\tar.exe -xf $v.FullName -C $d partition.pdf mesures.mpos
+            C:\Windows\System32\tar.exe -czf "$d.tgz" -C $d partition.pdf mesures.mpos
+            $t = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$d.tgz"))
+            for ($i = 0; $i -lt $t.Length; $i += 900) { "B64 $($v.BaseName) $($t.Substring($i, [Math]::Min(900, $t.Length - $i)))" }
+          }
