@@ -222,7 +222,7 @@ final class ReaderModel: Identifiable, StageDelegate {
         let all = pages, url = document.url, clean = document.clean, notebook = Analyses(pdf: url, clean: clean)
         // Un gros recueil ne se lit pas d'un bout à l'autre : on épargne la batterie.
         let reach = all.count <= 60 ? all.count : 24
-        bandsTask = Task { [weak self] in
+        bandsTask = Task { @MainActor [weak self] in
             // Son propre document : l'analyse ne doit jamais faire attendre le dessin d'une page.
             let (known, own) = await Task.detached(priority: .utility) { (notebook.load(), ScoreDocument(url: url, clean: clean)) }.value
             guard let own, !Task.isCancelled else { return }
@@ -230,8 +230,8 @@ final class ReaderModel: Identifiable, StageDelegate {
             for (i, page) in all.enumerated() {
                 if let key = Analyses.key(page) { if let lines = known[key] { found[page.id] = lines } else { left.insert(i) } } else { found[page.id] = [] }
             }
-            func show() { self?.bands = found; self?.growGuide(); fresh = 0 }
-            func keep() async {
+            @MainActor func show() { self?.bands = found; self?.growGuide(); fresh = 0 }
+            @MainActor func keep() async {
                 guard unsaved > 0 else { return }
                 unsaved = 0
                 let copy = saved
