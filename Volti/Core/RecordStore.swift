@@ -25,12 +25,13 @@ enum RecordID {
     static func score(_ id: UUID) -> String { "score/\(id.short)" }
     static func setlist(_ id: UUID) -> String { "setlist/\(id.short)" }
     static func ink(score: UUID, page: UUID, layer: UUID) -> String { "ink/\(score.short)/\(page.short)/\(layer.short)" }
+    static func stamp(_ id: UUID) -> String { "stamp/\(id.short)" }
     static func inkPrefix(score: UUID) -> String { "ink/\(score.short)/" }
 
     /// Un identifiant venu du réseau ne doit jamais désigner autre chose qu'une fiche.
     static func isValid(_ id: String) -> Bool {
         guard id.count <= 200, let kind = id.split(separator: "/").first else { return false }
-        guard ["score", "setlist", "ink"].contains(String(kind)) else { return false }
+        guard ["score", "setlist", "ink", "stamp"].contains(String(kind)) else { return false }
         return id.unicodeScalars.allSatisfy { $0 == "/" || $0 == "-" || ("a"..."z").contains($0) || ("0"..."9").contains($0) }
             && !id.contains("//") && !id.hasSuffix("/")
     }

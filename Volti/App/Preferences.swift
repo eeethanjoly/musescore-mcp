@@ -37,6 +37,7 @@ struct CustomStamp: Codable, Equatable, Identifiable, Sendable {
     var id = UUID()
     var key: String
     var size: Double
+    var addedAt: Date?
 }
 
 struct Preferences: Codable, Equatable, Sendable {
@@ -75,6 +76,7 @@ struct Preferences: Codable, Equatable, Sendable {
     /// Refaire les passages entre barres de reprise trouvées dans le PDF.
     var playRepeats = true
     var tool = SavedTool()
+    /// Avant la version 3.1, les tampons restaient sur l'appareil ; ils passent dans la bibliothèque au lancement.
     var stamps: [CustomStamp] = []
 
     var librarySort: LibrarySort = .title

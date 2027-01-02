@@ -67,6 +67,26 @@ struct BarTests {
     }
 }
 
+@Suite("Analyse gardée")
+struct AnalysesTests {
+    @Test("ce qui est trouvé est relu tel quel, et rien ne casse sans fichier") func notebook() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let book = Analyses(pdf: URL(fileURLWithPath: "/x/abc.pdf"), clean: 1, folder: folder)
+        #expect(book.load().isEmpty)
+        let band = SystemBand(top: 0.1, bottom: 0.3, staffTop: 0.15, staffBottom: 0.25, bars: [0.1, 0.5, 0.9], opens: [0], closes: [1], voltas: [1], brackets: [1])
+        book.save(["3-90": [band], "4-0": []])
+        #expect(book.load() == ["3-90": [band], "4-0": []])
+        #expect(Analyses(pdf: URL(fileURLWithPath: "/x/abc.pdf"), clean: 2, folder: folder).load().isEmpty, "un scan nettoyé autrement se relit")
+    }
+
+    @Test("la page la plus proche d'abord, les lointaines attendent") func order() {
+        #expect(Analyses.next(among: [0, 9, 12, 400], near: 10, reach: 24) == 9)
+        #expect(Analyses.next(among: [0, 400], near: 300, reach: 24) == nil)
+        #expect(Analyses.next(among: [], near: 0, reach: 24) == nil)
+    }
+}
+
 @Suite("Suivi au métronome")
 struct TempoGuideTests {
     let page = UUID()

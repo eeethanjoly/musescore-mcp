@@ -2,7 +2,7 @@
 
 Lecteur de partitions gratuit pour iPad : lire, annoter au stylet, préparer des setlists, tourner les pages à la pédale. Le nom vient de *volti subito*, « tourne vite ».
 
-> Troisième version, essayée seulement sur un iPad simulé. À vérifier sur un vrai iPad : Apple Pencil, pédale, micro, caméra, MIDI, iPad reliés.
+> Version 3.1, essayée seulement sur un iPad simulé. À vérifier sur un vrai iPad : Apple Pencil, pédale, micro, caméra, MIDI, iPad reliés.
 
 Le fichier à installer est `resultats/Volti.ipa`.
 
@@ -49,7 +49,8 @@ Avec la synchronisation, colle le lien de dépôt quand le script le demande : t
 Touche ▶ en haut du lecteur. Volti trouve les barres de mesure dans le PDF, compte une mesure pour rien, puis éclaire chaque mesure et tourne les pages au tempo.
 
 - Un appui long sur une mesure y reprend, sur le prochain premier temps.
-- Les barres de reprise sont jouées. Les 1re et 2e fois ne sont pas distinguées.
+- Les barres de reprise sont jouées, 1re et 2e fois comprises. Sur une photocopie pâle ou de travers, il arrive qu'une reprise soit manquée : tu peux alors couper les reprises dans le même panneau.
+- Da capo, dal segno et coda ne sont pas reconnus.
 - Dans le panneau du métronome : tempo, décompte, clics pendant le morceau ou seulement avant.
 - Si une page est mal lue, corrige son nombre de mesures au même endroit.
 - Un changement de mesure en cours de morceau n'est pas reconnu : tous les temps sont comptés comme au début.
@@ -98,6 +99,8 @@ Ensuite, dans le même écran :
 
 - **Relier un autre appareil…** affiche un code à scanner avec ton second iPad.
 - **Ouvrir une bibliothèque pour un proche…** crée un espace séparé du tien.
+
+Partitions, annotations, setlists et tampons personnels se retrouvent alors sur tous les iPad. Si deux personnes annotent la même page en même temps, les traits des deux sont gardés.
 
 Ces codes et liens donnent accès à ta bibliothèque : ne les publie pas.
 

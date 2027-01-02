@@ -59,6 +59,8 @@ final class AppModel {
             return library.blobs.url(score.file)
         }
         if !p.midi.isEmpty || library.scores.values.contains(where: { $0.program != nil }) { midi.start() }
+        for stamp in p.stamps { library.save(stamp) }
+        if !p.stamps.isEmpty { preferences.value.stamps = [] }
         Self.current = self
         spotlight.refresh(library)
         faces.onTurn = { [weak self] in self?.reader?.turn($0 == .next ? 1 : -1) }

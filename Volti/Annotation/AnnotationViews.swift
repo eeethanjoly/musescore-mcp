@@ -121,7 +121,7 @@ struct AnnotationPalette: View {
 
     private var shown: [Symbol] {
         guard model.family == Self.mine else { return SymbolFamily.all.first { $0.name == model.family }?.symbols ?? [] }
-        return app.preferences.value.stamps.map { Symbol(id: $0.id.uuidString, name: "Mon tampon", kind: .shape($0.key), size: $0.size) }
+        return app.library.sortedStamps.map { Symbol(id: $0.id.uuidString, name: "Mon tampon", kind: .shape($0.key), size: $0.size) }
     }
 
     var body: some View {
@@ -183,7 +183,7 @@ struct AnnotationPalette: View {
                         .accessibilityAddTraits(model.symbol == symbol ? .isSelected : [])
                         .contextMenu {
                             if model.family == Self.mine {
-                                Button("Supprimer ce tampon", systemImage: "trash", role: .destructive) { app.preferences.value.stamps.removeAll { $0.id.uuidString == symbol.id } }
+                                Button("Supprimer ce tampon", systemImage: "trash", role: .destructive) { if let id = UUID(uuidString: symbol.id) { app.library.delete(stamp: id) } }
                             }
                         }
                     }
@@ -194,7 +194,7 @@ struct AnnotationPalette: View {
         }
         .sheet(isPresented: $drawing) {
             StampMaker { stamp in
-                app.preferences.value.stamps.append(stamp)
+                app.library.save(stamp)
                 model.symbol = Symbol(id: stamp.id.uuidString, name: "Mon tampon", kind: .shape(stamp.key), size: stamp.size)
             }
             .tint(.crayonBleu)

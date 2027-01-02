@@ -234,7 +234,7 @@ struct SyncTests {
         #expect(account.dropPageURL.absoluteString == "https://volti.moi.workers.dev/#cle=0123456789abcdef0123")
     }
 
-    @Test("identifiants acceptés", arguments: ["score/abc-1", "ink/a/b/c"]) func identifiantsAcceptes(id: String) { #expect(RecordID.isValid(id)) }
+    @Test("identifiants acceptés", arguments: ["score/abc-1", "ink/a/b/c", "stamp/abc"]) func identifiantsAcceptes(id: String) { #expect(RecordID.isValid(id)) }
     @Test("identifiants refusés", arguments: ["", "score/", "../x", "score/../../x", "photo/1", "score/A", "score//a"])
     func identifiantsRefuses(id: String) { #expect(!RecordID.isValid(id)) }
 }

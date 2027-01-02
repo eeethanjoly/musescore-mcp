@@ -7,7 +7,7 @@ import { dropPage } from "./page.js";
 
 const MAX_BODY = 1_800_000;
 const HASH = /^[0-9a-f]{64}$/;
-const RECORD = /^(score|setlist|ink)(\/[a-z0-9-]{1,64}){1,3}$/;
+const RECORD = /^(score|setlist|ink|stamp)(\/[a-z0-9-]{1,64}){1,3}$/;
 
 // Chaque écriture vérifie elle-même que personne n'est passé avant : version attendue, ou fiche supprimée.
 const WRITE = `

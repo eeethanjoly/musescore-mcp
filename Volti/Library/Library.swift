@@ -16,6 +16,8 @@ final class Library {
     /// Supprimées depuis moins de trente jours : encore récupérables, annotations comprises.
     private(set) var trash: [UUID: Score] = [:]
     private(set) var setlists: [UUID: Setlist] = [:]
+    /// Les tampons dessinés par le musicien, les mêmes sur tous ses iPad.
+    private(set) var stamps: [UUID: CustomStamp] = [:]
     private(set) var local: [UUID: LocalScoreState] = [:]
     /// Change quand l'encre d'une page est modifiée par la synchronisation.
     private(set) var inkRevision = 0
@@ -51,6 +53,11 @@ final class Library {
             if let data = store.read(id), let s = try? decoder.decode(Setlist.self, from: data) { lists[s.id] = s }
         }
         setlists = lists
+        var drawn: [UUID: CustomStamp] = [:]
+        for id in store.ids(prefix: "stamp/") {
+            if let data = store.read(id), let s = try? decoder.decode(CustomStamp.self, from: data) { drawn[s.id] = s }
+        }
+        stamps = drawn
     }
 
     // MARK: Partitions
@@ -148,6 +155,25 @@ final class Library {
     func score(withFile hash: String) -> Score? { scores.values.first { $0.file.hash == hash } }
 
     func isAvailable(_ score: Score) -> Bool { blobs.contains(score.file) }
+
+    // MARK: Tampons
+
+    var sortedStamps: [CustomStamp] {
+        stamps.values.sorted { ($0.addedAt ?? .distantPast, $0.id.uuidString) < ($1.addedAt ?? .distantPast, $1.id.uuidString) }
+    }
+
+    func save(_ stamp: CustomStamp) {
+        var s = stamp
+        s.addedAt = s.addedAt ?? Date().storable
+        guard stamps[s.id] != s else { return }
+        stamps[s.id] = s
+        write(RecordID.stamp(s.id), s)
+    }
+
+    func delete(stamp id: UUID) {
+        stamps[id] = nil
+        remove(RecordID.stamp(id))
+    }
 
     // MARK: Setlists
 
@@ -294,6 +320,7 @@ final class Library {
                 scores[uuid] = s?.deletedAt == nil ? s : nil
                 trash[uuid] = s?.deletedAt == nil ? nil : s
             case "setlist": setlists[uuid] = store.read(id).flatMap { try? decoder.decode(Setlist.self, from: $0) }
+            case "stamp": stamps[uuid] = store.read(id).flatMap { try? decoder.decode(CustomStamp.self, from: $0) }
             case "ink": touchedInk = true
             default: break
             }

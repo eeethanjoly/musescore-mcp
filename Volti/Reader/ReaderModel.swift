@@ -216,22 +216,50 @@ final class ReaderModel: Identifiable, StageDelegate {
         }
     }
 
-    /// Analyse les pages, en commençant par celle qu'on lit.
+    /// Analyse les pages, toujours la plus proche de celle qu'on lit, et garde le résultat pour la prochaine fois.
     private func findSystems() {
-        guard let document = images?.document, pages.count <= 600 else { return }
-        let here = position.page
-        let order = pages.indices.sorted { abs($0 - here) < abs($1 - here) }.map { pages[$0] }
+        guard let document = images?.document else { return }
+        let all = pages, url = document.url, clean = document.clean, notebook = Analyses(pdf: url, clean: clean)
+        // Un gros recueil ne se lit pas d'un bout à l'autre : on épargne la batterie.
+        let reach = all.count <= 60 ? all.count : 24
         bandsTask = Task { [weak self] in
-            var found: [UUID: [SystemBand]] = [:]
-            for (i, page) in order.enumerated() {
-                found[page.id] = await document.systems(of: page)
-                guard !Task.isCancelled else { return }
-                // Les pages proches tout de suite, le reste d'un seul coup.
-                if i == min(1, order.count - 1) || i == min(6, order.count - 1) || i == order.count - 1 {
-                    self?.bands = found
-                    self?.growGuide()
-                }
+            // Son propre document : l'analyse ne doit jamais faire attendre le dessin d'une page.
+            let (known, own) = await Task.detached(priority: .utility) { (notebook.load(), ScoreDocument(url: url, clean: clean)) }.value
+            guard let own, !Task.isCancelled else { return }
+            var saved = known, found: [UUID: [SystemBand]] = [:], left = Set<Int>(), fresh = 0, unsaved = 0
+            for (i, page) in all.enumerated() {
+                if let key = Analyses.key(page) { if let lines = known[key] { found[page.id] = lines } else { left.insert(i) } } else { found[page.id] = [] }
             }
+            func show() { self?.bands = found; self?.growGuide(); fresh = 0 }
+            func keep() async {
+                guard unsaved > 0 else { return }
+                unsaved = 0
+                let copy = saved
+                await Task.detached(priority: .utility) { notebook.save(copy) }.value
+            }
+            if !found.isEmpty { show() }
+            while !left.isEmpty {
+                guard let here = self?.position.page else { return }
+                guard let next = Analyses.next(among: left, near: here, reach: reach) else {
+                    if fresh > 0 { show() }
+                    await keep()
+                    try? await Task.sleep(for: .seconds(1))
+                    guard !Task.isCancelled else { return }
+                    continue
+                }
+                let page = all[next], lines = await own.systems(of: page)
+                guard !Task.isCancelled else { return }
+                left.remove(next)
+                found[page.id] = lines
+                if let key = Analyses.key(page) { saved[key] = lines }
+                fresh += 1
+                unsaved += 1
+                // La page ouverte et la suivante tout de suite, le reste par paquets.
+                if abs(next - here) <= 1 || fresh >= 12 { show() }
+                if unsaved >= 40 { await keep() }
+            }
+            if fresh > 0 { show() }
+            await keep()
         }
     }
 
