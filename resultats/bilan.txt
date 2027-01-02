@@ -1,19 +1,19 @@
-[01:37:34] commit bd6a338 — Résultats : Volti.ipa [skip ci]
-[01:37:35] 26.7.3 x86_64 — Xcode 26.6 Build version 17F113 
-[01:37:40] simulateur : iPad Air 11-inch (M4) (C6D2997E-6F07-43FC-B9AC-832B7AC6F06B) (Shutdown)
-[01:59:57] construction : code 0, 0 erreurs
-[02:00:12] simulateur prêt
-[02:05:29] unites : code 0, 128 réussis, 0 ratés
-largeur 600, région 1.0 : 19/19 points, 0.05 s
-largeur 600, région 0.88 : 19/19 points, 0.05 s
-largeur 1640, région 1.0 : 19/19 points, 0.29 s
-largeur 1640, région 0.88 : 19/19 points, 0.28 s
-largeur 2400, région 1.0 : 19/19 points, 7.78 s
-largeur 2400, région 0.88 : 19/19 points, 1.10 s
-600 pages, import : 0.34 s
+[02:47:39] commit 2e38e82 — Résultats : Volti.ipa [skip ci]
+[02:47:39] 26.7.3 x86_64 — Xcode 26.6 Build version 17F113 
+[02:47:43] simulateur : iPad Air 11-inch (M4) (C6D2997E-6F07-43FC-B9AC-832B7AC6F06B) (Shutdown)
+[03:08:41] construction : code 0, 0 erreurs
+[03:08:52] simulateur prêt
+[03:15:11] unites : code 0, 128 réussis, 0 ratés
+largeur 600, région 1.0 : 19/19 points, 0.06 s
+largeur 600, région 0.88 : 19/19 points, 0.06 s
+largeur 1640, région 1.0 : 19/19 points, 0.79 s
+largeur 1640, région 0.88 : 19/19 points, 0.59 s
+largeur 2400, région 1.0 : 19/19 points, 4.84 s
+largeur 2400, région 0.88 : 19/19 points, 1.69 s
+600 pages, import : 0.40 s
 600 pages, ouverture : 0.03 s
-600 pages, 300 tournes : 0.28 s
-2 000 partitions, lancement : 1.98 s
+600 pages, 300 tournes : 0.52 s
+2 000 partitions, lancement : 2.77 s
 2 000 partitions, recherche : 0.06 s
-[02:35:38] parcours : code 65, 13 réussis, 1 ratés
-[02:36:27] fin
+[03:26:26] parcours : code 0, 4 réussis, 0 ratés
+[03:26:47] fin

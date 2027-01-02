@@ -1,42 +1,4 @@
-✓ JourneyTests / test01EmptyLibrary() (1m 36s)
-✓ JourneyTests / test02ReadAndTurn() (1m 18s)
-✓ JourneyTests / test03Layouts() (1m 25s)
-✓ JourneyTests / test04Annotate() (2m 57s)
-✓ JourneyTests / test05Tools() (2m 6s)
-✓ JourneyTests / test06Setlist() (1m 16s)
-✓ JourneyTests / test07SettingsAndTransfer() (1m 35s)
-✓ JourneyTests / test08FollowMusic() (1m 41s)
-✓ JourneyTests / test09RibbonAndHalf() (1m 9s)
-✓ JourneyTests / test10Practice() (40s)
-✗ JourneyTests / test11GuideOnPlainPDF() (2m 11s)
-    JourneyTests.swift:276: Asynchronous wait failed: Exceeded timeout of 60 seconds, with unfulfilled expectations: "Expect predicate `label == "2 / 3"` for object "compteur" Button".
-    JourneyTests.swift:279: Failed to tap "fin-suivi-metronome" Button: No matches found for Elements matching predicate '"fin-suivi-metronome" IN identifiers' from input {(
-    Button, identifier: 'fermer', label: 'Fermer la partition',
-    Button, label: 'Prélude en do majeur, BWV 846, Johann Sebastian Bach',
-    Button, identifier: 'suivre-metronome', label: 'Suivre au métronome',
-    Button, identifier: 'annoter', label: 'Annoter',
-    Button, identifier: 'metronome', label: 'Métronome',
-    Button, identifier: 'outils', label: 'Outils',
-    Button, identifier: 'affichage', label: 'Affichage',
-    Button, identifier: 'plus', label: 'Plus',
-    Button, identifier: 'compteur', label: '3 / 3',
-    Button,
-    Button,
-    Button, label: 'Afficher la barre latérale',
-    Button, label: 'Affichage',
-    Button, identifier: 'ajouter', label: 'Ajouter',
-    Button, label: 'Hymne à la joie, Ludwig van Beethoven, favori',
-    Button, label: 'Menuet en sol majeur, BWV Anh. 114, Christian Petzold',
-    Button, label: 'Prélude en do majeur, BWV 846, Johann Sebastian Bach'
-)}
-Possibly caused by runtime issues:
-Automation type mismatch: computed Button from legacy attributes vs PopUpButton from modern attribute. Input attributes and values: {
-    "XC_kAXXCAttributeAutomationType" = 14;
-    "XC_kAXXCAttributeElementBaseType" = UIResponder;
-    "XC_kAXXCAttributeElementType" = "SwiftUI.AccessibilityNode";
-    "XC_kAXXCAttributeTraits" = 1108101562369;
-}
-See test report attachments for more detail.
-✓ JourneyTests / test12TrashAndMerge() (3m 8s)
-✓ JourneyTests / test13TabsStampsAndLink() (3m 28s)
-✓ JourneyTests / test14SecondWindow() (50s)
+✓ JourneyTests / test03Layouts() (2m 21s)
+✓ JourneyTests / test09RibbonAndHalf() (1m 55s)
+✓ JourneyTests / test11GuideOnPlainPDF() (2m 6s)
+✓ JourneyTests / test13TabsStampsAndLink() (3m 14s)
