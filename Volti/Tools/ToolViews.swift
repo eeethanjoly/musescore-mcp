@@ -141,7 +141,7 @@ private struct GuideSection: View {
                 Toggle(isOn: $preferences.value.playRepeats) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Jouer les reprises")
-                        Text("\(plural(reader.repeatCount, "trouvée", "trouvées")). Les 1re et 2e fois ne sont pas distinguées.").font(.footnote).foregroundStyle(.secondary)
+                        Text("\(plural(reader.repeatCount, "trouvée", "trouvées")), 1re et 2e fois comprises.").font(.footnote).foregroundStyle(.secondary)
                     }
                 }
                 .onChange(of: preferences.value.playRepeats) { _, _ in reader.growGuide() }

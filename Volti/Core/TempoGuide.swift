@@ -112,27 +112,49 @@ struct TempoGuide: Equatable, Sendable {
         }
     }
 
-    /// Mesures d'une page qui commencent, ou finissent, par une barre de reprise. Rangs dans `measures(in:)`.
-    static func repeats(in bands: [SystemBand], count: Int? = nil) -> (opens: Set<Int>, closes: Set<Int>) {
-        let found = bands.map { max($0.bars.count - 1, 0) }
-        // Un compte corrigé à la main, ou une ligne illisible : les rangs ne correspondent plus.
-        guard !found.contains(0), count == nil || count == found.reduce(0, +) else { return ([], []) }
-        var opens = Set<Int>(), closes = Set<Int>(), past = 0
-        for (band, n) in zip(bands, found) {
-            opens.formUnion(band.opens.map { $0 + past })
-            closes.formUnion(band.closes.map { $0 + past })
-            past += n
+    /// Ce que disent les barres et les crochets. Rangs dans `measures(in:)`.
+    struct Signs: Equatable, Sendable {
+        var opens = Set<Int>()
+        var closes = Set<Int>()
+        /// Mesures sous un crochet de 1re ou 2e fois, et celles où un crochet commence.
+        var voltas = Set<Int>()
+        var brackets = Set<Int>()
+
+        /// Ajoute les signes d'une page, `past` mesures plus loin.
+        mutating func add(_ page: Signs, past: Int) {
+            opens.formUnion(page.opens.map { $0 + past })
+            closes.formUnion(page.closes.map { $0 + past })
+            voltas.formUnion(page.voltas.map { $0 + past })
+            brackets.formUnion(page.brackets.map { $0 + past })
         }
-        return (opens, closes)
     }
 
-    /// L'ordre joué, chaque reprise faite une fois. Les 1re et 2e fois ne sont pas distinguées.
-    static func order(count: Int, opens: Set<Int>, closes: Set<Int>) -> [Int] {
+    static func signs(in bands: [SystemBand], count: Int? = nil) -> Signs {
+        let found = bands.map { max($0.bars.count - 1, 0) }
+        // Un compte corrigé à la main, ou une ligne illisible : les rangs ne correspondent plus.
+        guard !found.contains(0), count == nil || count == found.reduce(0, +) else { return Signs() }
+        var all = Signs(), past = 0
+        for (band, n) in zip(bands, found) {
+            all.add(Signs(opens: Set(band.opens), closes: Set(band.closes), voltas: Set(band.voltas), brackets: Set(band.brackets)), past: past)
+            past += n
+        }
+        return all
+    }
+
+    /// L'ordre joué, chaque reprise faite une fois. Au deuxième passage, on saute les mesures de la 1re fois.
+    static func order(count: Int, signs: Signs) -> [Int] {
         var order: [Int] = [], start = 0
         for i in 0..<max(count, 0) {
-            if opens.contains(i) { start = i }
+            if signs.opens.contains(i) { start = i }
             order.append(i)
-            if closes.contains(i) { order.append(contentsOf: start...i); start = i + 1 }
+            guard signs.closes.contains(i) else { continue }
+            var end = i + 1
+            if signs.voltas.contains(i) {
+                end = i
+                while end > start, !signs.brackets.contains(end), signs.voltas.contains(end - 1) { end -= 1 }
+            }
+            order.append(contentsOf: start..<end)
+            start = i + 1
         }
         return order
     }

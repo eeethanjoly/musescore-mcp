@@ -476,20 +476,18 @@ final class ReaderModel: Identifiable, StageDelegate {
             let steps = TempoGuide.steps(from: timing, beatsPerBar: beats) { source in pages.first { $0.source == source && $0.rotation == 0 }?.id }
             if !steps.isEmpty { return steps }
         }
-        var steps: [TempoGuide.Step] = [], opens = Set<Int>(), closes = Set<Int>()
+        var steps: [TempoGuide.Step] = [], signs = TempoGuide.Signs()
         for page in pages {
-            let lines = bands[page.id] ?? [], count = score.bars[page.id.uuidString], past = steps.count
-            let signs = TempoGuide.repeats(in: lines, count: count)
-            opens.formUnion(signs.opens.map { $0 + past })
-            closes.formUnion(signs.closes.map { $0 + past })
+            let lines = bands[page.id] ?? [], count = score.bars[page.id.uuidString]
+            signs.add(TempoGuide.signs(in: lines, count: count), past: steps.count)
             steps += TempoGuide.measures(in: lines, count: count).map { .init(page: page.id, rect: $0, beats: Double(beats)) }
         }
         guard app.preferences.value.playRepeats else { return steps }
-        return TempoGuide.order(count: steps.count, opens: opens, closes: closes).map { steps[$0] }
+        return TempoGuide.order(count: steps.count, signs: signs).map { steps[$0] }
     }
 
     /// Reprises trouvées dans le PDF.
-    var repeatCount: Int { pages.reduce(0) { $0 + TempoGuide.repeats(in: bands[$1.id] ?? [], count: score?.bars[$1.id.uuidString]).closes.count } }
+    var repeatCount: Int { pages.reduce(0) { $0 + TempoGuide.signs(in: bands[$1.id] ?? [], count: score?.bars[$1.id.uuidString]).closes.count } }
 
     func toggleGuide() { if guide == nil { startGuide() } else { stopGuide() } }
 

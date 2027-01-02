@@ -74,6 +74,9 @@ actor SyncEngine {
     private let transport: SyncTransport
     private let mergeInk: @Sendable (Data?, Data?, Data?) -> Data?
 
+    /// Faux tant que tous les fichiers annoncés ne sont pas là. Évite de relire toute la bibliothèque à chaque passage.
+    private var hasAllFiles = false
+
     /// Au-delà de cette taille, une fiche (page très annotée) voyage comme un fichier.
     private let inlineLimit = 900_000
 
@@ -96,7 +99,11 @@ actor SyncEngine {
             let conflicts = try await push(&report, progress: progress)
             if conflicts == 0 { break }
         }
-        try await fetchFiles(&report, progress: progress)
+        if !hasAllFiles || changed.contains(where: { $0.hasPrefix("score/") }) {
+            hasAllFiles = false
+            try await fetchFiles(&report, progress: progress)
+            hasAllFiles = report.waitingFiles == 0
+        }
         report.changed = changed.sorted()
         try store.flush()
         return report
@@ -367,7 +374,7 @@ struct CloudflareTransport: SyncTransport {
         guard let http = response as? HTTPURLResponse else { throw SyncFailure.server(0, "") }
         switch http.statusCode {
         case 200..<300: return data
-        case 401, 403: throw SyncFailure.unauthorized
+        case 401: throw SyncFailure.unauthorized
         default:
             let message = (try? JSONDecoder().decode([String: String].self, from: data))?["error"] ?? ""
             throw SyncFailure.server(http.statusCode, message)
